@@ -50,7 +50,9 @@ export struct ProfileView {
           const message: string = err.code !== undefined
             ? AccountService.describeError(err.code)
             : '华为账号登录失败，请稍后重试';
-          Logger.error(Constants.TAG, `sign in failed: ${message}`);
+          // Log the raw code: the user-facing text intentionally hides it, but the
+          // code is what says whether AGC config, the account, or the network is at fault.
+          Logger.error(Constants.TAG, `sign in failed (code=${err.code}): ${message}`);
           this.toast(message);
           return;
         }

@@ -132,11 +132,17 @@ export class AccountService {
     if (code === 1001502012) {
       return '已取消华为账号登录';
     }
-    if (code === 1001502003) {
+    if (code === 1001502003 || code === 1001500003) {
       return 'clientId 或 profile 证书配置不正确';
     }
-    if (code === 1001502003 || code === 1001500003) {
-      return '当前华为账号不支持该权限';
+    if (code === 1001502014) {
+      return '应用缺少所需权限，请在 AGC 检查 profile 权限是否已申请';
+    }
+    // Returned by the LoginWithHuaweiIDButton flow when the user has not accepted
+    // the HUAWEI ID agreement (the component is initialised NOT_ACCEPTED so that
+    // Account Kit hosts the agreement UI).
+    if (code === 1005300001) {
+      return '请先同意《华为账号用户认证协议》后再登录';
     }
     return '登录失败，请稍后重试';
   }

@@ -208,7 +208,7 @@ async function runPool(items, concurrency, worker) {
 }
 
 function parseArgs(argv) {
-  const out = { books: undefined, order: 'size', flags: new Set() };
+  const out = { books: undefined, order: 'size', baseUrl: undefined, flags: new Set() };
   for (let i = 0; i < argv.length; i += 1) {
     const a = argv[i];
     if (a === '--books') {
@@ -222,6 +222,10 @@ function parseArgs(argv) {
       out.order = String(argv[++i] ?? 'size');
     } else if (a.startsWith('--order=')) {
       out.order = a.slice('--order='.length);
+    } else if (a === '--base-url') {
+      out.baseUrl = String(argv[++i] ?? '');
+    } else if (a.startsWith('--base-url=')) {
+      out.baseUrl = a.slice('--base-url='.length);
     } else {
       out.flags.add(a);
     }
@@ -448,10 +452,42 @@ CREATE INDEX idx_synonym_word ON Synonym(wordSlug);
 CREATE INDEX idx_cognate_word ON Cognate(wordSlug);
 `;
 
-async function cmdSqlite() {
+/**
+ * Books bundled into the HAP. Everything else ships as a per-book pack that the app
+ * downloads on demand, so this list decides the install size: keep the mainstream
+ * school and exam books here and let the long tail (出国考试 / 专四专八 / BEC / 乱序版)
+ * download. `packs` records which books ended up bundled in the manifest.
+ */
+const CORE_PATTERNS = [
+  /^PEPXiaoXue/,
+  /^PEPChuZhong/,
+  /^PEPGaoZhong/,
+  /^ChuZhong_/,
+  /^GaoZhong_/,
+  /^CET4_/,
+  /^CET6_/,
+  /^KaoYan_/,
+];
+
+function isCore(slug) {
+  if (slug.includes('luan')) {
+    return false; // 乱序版: the same words as the ordered book
+  }
+  return CORE_PATTERNS.some((re) => re.test(slug));
+}
+
+const PACKS_DIR = path.join(WORK, 'packs');
+const CORE_DB = path.join(WORK, 'core.db');
+const CORE_REPORT = path.join(WORK, 'core-report.json');
+/** Where the app fetches packs from; override with --base-url when publishing. */
+const PACK_BASE_URL_DEFAULT = 'https://REPLACE_WITH_YOUR_HOST/wordsfunny/packs';
+
+async function cmdSqlite(args = {}) {
   const catalog = await loadCatalog();
   ensureDir(WORK);
-  const dbPath = path.join(WORK, 'wordsfunny.db');
+  const coreOnly = args.flags?.has('--core') ?? false;
+  const dbPath = coreOnly ? CORE_DB : path.join(WORK, 'wordsfunny.db');
+  const reportPath = coreOnly ? CORE_REPORT : path.join(WORK, 'build-report.json');
   rmSync(dbPath, { force: true });
 
   const db = new DatabaseSync(dbPath);
@@ -471,6 +507,7 @@ async function cmdSqlite() {
   let detailRows = 0;
   const builtBooks = [];
   const skippedBooks = [];
+  const excludedBooks = [];
 
   db.exec('BEGIN');
   try {
@@ -479,6 +516,10 @@ async function cmdSqlite() {
       const detailsPath = path.join(WORK, 'details', `${book.slug}.jsonl`);
       if (!existsSync(wordsPath) || !existsSync(detailsPath) || !existsSync(`${detailsPath}.done`)) {
         skippedBooks.push(book.slug);
+        continue;
+      }
+      if (coreOnly && !isCore(book.slug)) {
+        excludedBooks.push(book.slug);
         continue;
       }
       insBook.run(book.id, book.slug, book.name, book.cover, `${book.slug}.webp`, book.wordsCount);
@@ -532,23 +573,138 @@ async function cmdSqlite() {
 
   const size = (await stat(dbPath)).size;
   console.log(
-    `sqlite: ${builtBooks.length}/${catalog.length} books, ${wordCount} words, ${detailRows} detail rows, ${(size / 1048576).toFixed(1)} MB`,
+    `sqlite${coreOnly ? ' --core' : ''}: ${builtBooks.length}/${catalog.length} books, ${wordCount} words, ${detailRows} detail rows, ${(size / 1048576).toFixed(1)} MB`,
   );
+  if (excludedBooks.length) {
+    console.log(`  excluded (not core — they ship as downloadable packs): ${excludedBooks.length} books`);
+  }
   if (skippedBooks.length) {
     console.log(`  skipped (not fetched yet): ${skippedBooks.join(', ')}`);
   }
   await writeFile(
-    path.join(WORK, 'build-report.json'),
-    JSON.stringify({ builtBooks, skippedBooks, wordCount, detailRows, dbBytes: size }, null, 1),
+    reportPath,
+    JSON.stringify(
+      { coreOnly, builtBooks, skippedBooks, excludedBooks, wordCount, detailRows, dbBytes: size },
+      null,
+      1,
+    ),
   );
   return { builtBooks, wordCount, detailRows, dbBytes: size };
 }
 
-async function cmdPack() {
+/**
+ * Splits the master content database into one pack per non-core book and writes the
+ * manifest the app ships inside its rawfile.
+ *
+ * A pack is a zip of JSONL files — one per content table — holding just that book's
+ * rows. The app streams those rows into its own store, so search, paging and progress
+ * keep working across bundled and downloaded books without a second database.
+ */
+async function cmdPacks(args = {}) {
   const dbPath = path.join(WORK, 'wordsfunny.db');
   if (!existsSync(dbPath)) throw new Error('missing work/wordsfunny.db — run: dataset.mjs sqlite');
   const reportPath = path.join(WORK, 'build-report.json');
-  if (!existsSync(reportPath)) throw new Error('missing work/build-report.json — run: dataset.mjs sqlite');
+  if (!existsSync(reportPath)) {
+    throw new Error('missing work/build-report.json — run: dataset.mjs sqlite');
+  }
+  const report = JSON.parse(await readFile(reportPath, 'utf8'));
+  const built = new Set(report.builtBooks);
+  const catalog = await loadCatalog();
+  const baseUrl = (args.baseUrl ?? PACK_BASE_URL_DEFAULT).replace(/\/+$/, '');
+
+  ensureDir(PACKS_DIR);
+  const db = new DatabaseSync(dbPath, { readOnly: true });
+  const TABLES = [
+    ['book.jsonl', 'SELECT * FROM Book WHERE slug = ?'],
+    ['word.jsonl', 'SELECT * FROM Word WHERE bookSlug = ? ORDER BY id'],
+    ['translation.jsonl', 'SELECT * FROM Translation WHERE wordSlug IN (SELECT slug FROM Word WHERE bookSlug = ?)'],
+    ['phrase.jsonl', 'SELECT * FROM Phrase WHERE wordSlug IN (SELECT slug FROM Word WHERE bookSlug = ?)'],
+    ['sentence.jsonl', 'SELECT * FROM Sentence WHERE wordSlug IN (SELECT slug FROM Word WHERE bookSlug = ?)'],
+    ['synonym.jsonl', 'SELECT * FROM Synonym WHERE wordSlug IN (SELECT slug FROM Word WHERE bookSlug = ?)'],
+    ['cognate.jsonl', 'SELECT * FROM Cognate WHERE wordSlug IN (SELECT slug FROM Word WHERE bookSlug = ?)'],
+  ];
+
+  const books = [];
+  let packCount = 0;
+  let packBytesTotal = 0;
+
+  for (const book of catalog) {
+    const isBuilt = built.has(book.slug);
+    const bundled = isCore(book.slug) && isBuilt;
+    const entry = {
+      id: book.id,
+      slug: book.slug,
+      name: book.name,
+      coverLocal: `${book.slug}.webp`,
+      wordsCount: book.wordsCount,
+      bundled,
+      available: isBuilt,
+      packFile: '',
+      packBytes: 0,
+      packSha256: '',
+    };
+    if (!isBuilt || bundled) {
+      books.push(entry);
+      continue;
+    }
+
+    const staging = path.join(PACKS_DIR, `${book.slug}.d`);
+    rmSync(staging, { recursive: true, force: true });
+    ensureDir(staging);
+    const files = [];
+    for (const [file, sql] of TABLES) {
+      const rows = db.prepare(sql).all(book.slug);
+      const body = rows.length === 0 ? '' : `${rows.map((r) => JSON.stringify(r)).join('\n')}\n`;
+      const out = path.join(staging, file);
+      await writeFile(out, body);
+      files.push(out);
+    }
+    const zipPath = path.join(PACKS_DIR, `${book.slug}.zip`);
+    rmSync(zipPath, { force: true });
+    try {
+      execFileSync('/usr/bin/zip', ['-X', '-9', '-j', zipPath, ...files], { stdio: 'pipe' });
+    } catch (err) {
+      throw new Error(`zip failed for ${book.slug}: ${err.message}`);
+    }
+    rmSync(staging, { recursive: true, force: true });
+
+    entry.packFile = `${book.slug}.zip`;
+    entry.packBytes = (await stat(zipPath)).size;
+    entry.packSha256 = createHash('sha256').update(await readFile(zipPath)).digest('hex');
+    packCount += 1;
+    packBytesTotal += entry.packBytes;
+    books.push(entry);
+  }
+  db.close();
+
+  const coreMetaPath = path.join(OUT, 'meta.json');
+  const coreDataVersion = existsSync(coreMetaPath)
+    ? JSON.parse(await readFile(coreMetaPath, 'utf8')).dataVersion
+    : '';
+
+  const manifest = { manifestVersion: 1, baseUrl, coreDataVersion, books };
+  await writeFile(path.join(OUT, 'packs.json'), JSON.stringify(manifest, null, 1));
+
+  const bundledCount = books.filter((b) => b.bundled).length;
+  const unavailable = books.filter((b) => !b.available).length;
+  console.log(`packs: ${packCount} packs, ${(packBytesTotal / 1048576).toFixed(1)} MB on the server`);
+  console.log(`  bundled in the HAP: ${bundledCount} books`);
+  if (unavailable) console.log(`  not fetched yet (shown as unavailable): ${unavailable} books`);
+  console.log(`  base url: ${baseUrl}`);
+  console.log(`  ${path.relative(ROOT, path.join(OUT, 'packs.json'))}`);
+  return manifest;
+}
+
+async function cmdPack(args = {}) {
+  const coreOnly = args.flags?.has('--core') ?? false;
+  const dbPath = coreOnly ? CORE_DB : path.join(WORK, 'wordsfunny.db');
+  if (!existsSync(dbPath)) {
+    throw new Error(`missing ${path.relative(ROOT, dbPath)} — run: dataset.mjs sqlite${coreOnly ? ' --core' : ''}`);
+  }
+  const reportPath = coreOnly ? CORE_REPORT : path.join(WORK, 'build-report.json');
+  if (!existsSync(reportPath)) {
+    throw new Error(`missing ${path.relative(ROOT, reportPath)} — run: dataset.mjs sqlite${coreOnly ? ' --core' : ''}`);
+  }
   const report = JSON.parse(await readFile(reportPath, 'utf8'));
 
   ensureDir(path.join(OUT, 'db'));
@@ -704,6 +860,7 @@ const COMMANDS = {
   covers: cmdCovers,
   sqlite: cmdSqlite,
   pack: cmdPack,
+  packs: cmdPacks,
   verify: cmdVerify,
   status: cmdStatus,
 };
@@ -711,7 +868,10 @@ const COMMANDS = {
 async function main() {
   const [, , command, ...rest] = process.argv;
   if (!command || command === 'help' || !COMMANDS[command]) {
-    console.log('commands: catalog | words | details | covers | sqlite | pack | verify | status');
+    console.log('commands: catalog | words | details | covers | sqlite | pack | packs | verify | status');
+    console.log('  sqlite [--core]        build the master DB (full corpus) or the bundled core DB');
+    console.log('  pack   [--core]        zip that DB into rawfile + meta.json');
+    console.log('  packs  [--base-url u]  per-book packs for non-core books + rawfile/packs.json');
     if (command && !COMMANDS[command]) process.exitCode = 1;
     return;
   }

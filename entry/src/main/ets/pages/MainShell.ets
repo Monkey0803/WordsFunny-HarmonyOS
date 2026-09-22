@@ -49,7 +49,7 @@ export struct MainShell {
         .tabBar('搜索')
 
         TabContent() {
-          ProfileView({ pathStack: this.pathStack })
+          ProfileView()
         }
         .tabBar('我的')
 

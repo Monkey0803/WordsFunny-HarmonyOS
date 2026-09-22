@@ -222,7 +222,7 @@ export struct SettingsView {
             .fontSize(13)
             .fontColor($r('app.color.text_primary'))
             .width('100%')
-          Text('内容基于开源项目 SteveSuv/remix-words-funny（MIT），词库数据上游为 RealKai42/qwerty-learner（MIT）。本应用为其鸿蒙平台的离线衍生实现，学习进度与收藏保存在本机，并可通过华为账号同步。')
+          Text('内容基于开源项目 SteveSuv/remix-words-funny（MIT），词库数据上游为 RealKai42/qwerty-learner（MIT）。本应用为其鸿蒙平台的离线衍生实现，学习进度与收藏只保存在本机。')
             .fontSize(12)
             .fontColor($r('app.color.text_secondary'))
             .width('100%')

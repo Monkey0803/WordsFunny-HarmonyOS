@@ -1,8 +1,8 @@
 {
- "dataVersion": "2026-09-22.1-2b9c5459",
+ "dataVersion": "2026-09-22.1-fc1f5d80",
  "source": "https://wordsfunny.com",
- "generatedAt": "2026-09-22T08:10:08.321Z",
- "books": 59,
+ "generatedAt": "2026-09-22T08:24:18.954Z",
+ "books": 60,
  "bookSlugs": [
   "BEC_2",
   "BEC_3",
@@ -28,6 +28,7 @@
   "ChuZhong_3",
   "ChuZhongluan_2",
   "GaoZhong_3",
+  "GMAT_2",
   "GMAT_3",
   "KaoYan_1",
   "KaoYanluan_1",
@@ -64,10 +65,10 @@
   "WaiYanSheChuZhong_5",
   "WaiYanSheChuZhong_6"
  ],
- "words": 44009,
- "detailRows": 811554,
- "dbBytes": 91365376,
- "zipBytes": 33871616,
- "dbSha256": "2b9c545910ba078db1713447b8bd51bd3c912122a34d74b15be7c5b6500c6b26",
+ "words": 47263,
+ "detailRows": 857653,
+ "dbBytes": 96665600,
+ "zipBytes": 35967631,
+ "dbSha256": "fc1f5d809667c9bfca9f00bd30db731c8998ae6058aef97975c84e9593658ed0",
  "dbEntry": "wordsfunny.db"
 }

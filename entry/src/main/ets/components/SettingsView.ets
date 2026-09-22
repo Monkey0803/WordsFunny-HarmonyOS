@@ -1,13 +1,16 @@
 import { common, ConfigurationConstant } from '@kit.AbilityKit';
 import { util } from '@kit.ArkTS';
 import { Constants } from '../common/Constants';
+import { DocKind } from '../common/Documents';
 import { Logger } from '../common/Logger';
+import { DocParams } from '../common/NavParams';
 import { ThemeMode } from '../model/Types';
 import { DatabaseManager, ImportMeta } from '../db/DatabaseManager';
 import { PreferencesService } from '../service/PreferencesService';
 
 @Component
 export struct SettingsView {
+  pathStack: NavPathStack = new NavPathStack();
   @State themeMode: string = ThemeMode.SYSTEM as string;
   @State onlineAudio: boolean = false;
   @State dataVersion: string = '-';
@@ -88,6 +91,29 @@ export struct SettingsView {
       .onClick(() => {
         this.applyTheme(mode);
       })
+  }
+
+  private openDoc(kind: DocKind): void {
+    const params: DocParams = { docKind: kind as string };
+    this.pathStack.pushPathByName('DocPage', params, false);
+  }
+
+  @Builder
+  linkRow(label: string, kind: DocKind) {
+    Row() {
+      Text(label)
+        .fontSize(14)
+        .fontColor($r('app.color.text_primary'))
+      Blank()
+      Text('查看')
+        .fontSize(14)
+        .fontColor($r('app.color.text_tertiary'))
+    }
+    .width('100%')
+    .padding({ top: 12, bottom: 12 })
+    .onClick(() => {
+      this.openDoc(kind);
+    })
   }
 
   @Builder
@@ -203,6 +229,23 @@ export struct SettingsView {
         }
         .width('100%')
         .padding(16)
+        .borderRadius(16)
+        .backgroundColor($r('app.color.surface_card'))
+        .alignItems(HorizontalAlign.Start)
+
+        Column() {
+          Text('法律条款')
+            .fontSize(15)
+            .fontWeight(FontWeight.Medium)
+            .fontColor($r('app.color.text_primary'))
+            .width('100%')
+            .margin({ bottom: 4 })
+          this.linkRow('隐私政策', DocKind.PRIVACY)
+          Divider().color($r('app.color.divider_line'))
+          this.linkRow('用户协议', DocKind.TERMS)
+        }
+        .width('100%')
+        .padding({ left: 16, right: 16 })
         .borderRadius(16)
         .backgroundColor($r('app.color.surface_card'))
         .alignItems(HorizontalAlign.Start)

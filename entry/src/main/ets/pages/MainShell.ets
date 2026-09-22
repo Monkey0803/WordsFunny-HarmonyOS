@@ -3,7 +3,8 @@ import { BooksView } from '../components/BooksView';
 import { ProfileView } from '../components/ProfileView';
 import { SearchView } from '../components/SearchView';
 import { SettingsView } from '../components/SettingsView';
-import { WordsParams, WordDetailParams } from '../common/NavParams';
+import { DocParams, WordsParams, WordDetailParams } from '../common/NavParams';
+import { DocPage } from './DocPage';
 import { WordsPage } from './WordsPage';
 import { WordDetailPage } from './WordDetailPage';
 
@@ -29,6 +30,8 @@ export struct MainShell {
         wordSlug: (param as WordDetailParams).wordSlug,
         bookSlug: (param as WordDetailParams).bookSlug,
       })
+    } else if (name === 'DocPage') {
+      DocPage({ docKind: (param as DocParams).docKind })
     }
   }
 
@@ -46,12 +49,12 @@ export struct MainShell {
         .tabBar('搜索')
 
         TabContent() {
-          ProfileView()
+          ProfileView({ pathStack: this.pathStack })
         }
         .tabBar('我的')
 
         TabContent() {
-          SettingsView()
+          SettingsView({ pathStack: this.pathStack })
         }
         .tabBar('设置')
       }

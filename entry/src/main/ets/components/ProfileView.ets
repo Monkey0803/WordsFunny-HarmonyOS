@@ -1,22 +1,26 @@
+import { loginComponentManager, LoginWithHuaweiIDButton } from '@kit.AccountKit';
 import { BusinessError } from '@kit.BasicServicesKit';
 import { AppEvents } from '../common/AppEvents';
 import { Constants } from '../common/Constants';
+import { DocKind } from '../common/Documents';
 import { Logger } from '../common/Logger';
+import { DocParams } from '../common/NavParams';
 import { AccountProfile, AccountService } from '../service/AccountService';
-import { PreferencesService } from '../service/PreferencesService';
 import { ProgressRepository } from '../repository/ProgressRepository';
 import { SyncResult, SyncService, SyncState } from '../service/SyncService';
 
 /**
  * "我的" tab: Huawei account identity, cloud sync status and manual sync.
  *
- * NOTE (release checklist): Huawei requires the official
- * `LoginWithHuaweiIDButton` component to host the privacy-agreement UI before
- * shipping to AppGallery. This screen currently drives the same Account Kit
- * authorization API from a normal button.
+ * The sign-in entry point is the official `LoginWithHuaweiIDButton` component, so
+ * the privacy-agreement UI is hosted by Account Kit as AppGallery requires. That
+ * component cannot request the `profile` scope, so the nickname and avatar are
+ * fetched afterwards on a best-effort basis and the screen falls back to a local
+ * display name when the user declines.
  */
 @Component
 export struct ProfileView {
+  pathStack: NavPathStack = new NavPathStack();
   @StorageLink('ownerKey') ownerKey: string = Constants.OWNER_LOCAL;
   @StorageLink('ownerName') ownerName: string = '';
   @StorageLink('syncState') syncState: string = SyncState.IDLE;
@@ -26,8 +30,32 @@ export struct ProfileView {
   @State pending: number = 0;
   @State doneTotal: number = 0;
 
+  private loginParams: loginComponentManager.LoginWithHuaweiIDButtonParams = {
+    style: loginComponentManager.Style.BUTTON_RED,
+    borderRadius: 20,
+    loginType: loginComponentManager.LoginType.ID,
+    textAndIconStyle: true,
+  };
+  private loginController: loginComponentManager.LoginWithHuaweiIDButtonController =
+    new loginComponentManager.LoginWithHuaweiIDButtonController();
+
   aboutToAppear(): void {
     this.refreshStats();
+    // NOT_ACCEPTED lets Account Kit host the agreement dialog on first tap,
+    // which is the compliance requirement for the sign-in entry point.
+    this.loginController
+      .setAgreementStatus(loginComponentManager.AgreementStatus.NOT_ACCEPTED)
+      .onClickLoginWithHuaweiIDButton((err: BusinessError, data: loginComponentManager.HuaweiIDCredential) => {
+        if (err) {
+          const message: string = err.code !== undefined
+            ? AccountService.describeError(err.code)
+            : '华为账号登录失败，请稍后重试';
+          Logger.error(Constants.TAG, `sign in failed: ${message}`);
+          this.toast(message);
+          return;
+        }
+        this.completeSignIn(data);
+      });
   }
 
   onRevisionChanged(): void {
@@ -47,21 +75,46 @@ export struct ProfileView {
     this.getUIContext().getPromptAction().showToast({ message: message, duration: 2200 });
   }
 
-  private async signIn(): Promise<void> {
+  private openDoc(kind: DocKind): void {
+    const params: DocParams = { docKind: kind as string };
+    this.pathStack.pushPathByName('DocPage', params, false);
+  }
+
+  private avatarChar(): string {
+    if (this.ownerKey === Constants.OWNER_LOCAL) {
+      return '未';
+    }
+    return this.ownerName.length > 0 ? this.ownerName.substring(0, 1) : '华';
+  }
+
+  private applyProfile(profile: AccountProfile): void {
+    AccountService.persistProfile(this.getUIContext().getHostContext() as object, profile);
+    AppEvents.setOwner(profile.unionId, AccountService.displayName(profile));
+  }
+
+  /**
+   * Runs after the official button has returned a credential: sign in with what
+   * the button provides, then enrich the profile without blocking the sign-in.
+   */
+  private async completeSignIn(credential: loginComponentManager.HuaweiIDCredential): Promise<void> {
+    if (this.busy) {
+      return;
+    }
     this.busy = true;
     try {
-      const profile: AccountProfile = await AccountService.signIn();
-      AccountService.persistProfile(this.getUIContext().getHostContext() as object, profile);
-      AppEvents.setOwner(profile.unionId, profile.nickName);
-      this.toast(profile.nickName.length > 0 ? `已登录：${profile.nickName}` : '华为账号登录成功');
+      const idToken: string = credential.idToken ?? '';
+      const base: AccountProfile = await AccountService.signInWithCredential(
+        credential.unionID, credential.openID, idToken,
+      );
+      this.applyProfile(base);
+      this.toast('华为账号登录成功');
+
+      const enriched: AccountProfile = await AccountService.enrichProfile(base);
+      this.applyProfile(enriched);
       await this.syncNow();
     } catch (err) {
-      const failure = err as BusinessError;
-      const message: string = failure.code !== undefined
-        ? AccountService.describeError(failure.code)
-        : '华为账号登录失败，请稍后重试';
-      Logger.error(Constants.TAG, `sign in failed: ${message}`);
-      this.toast(message);
+      Logger.error(Constants.TAG, `sign in failed: ${err}`);
+      this.toast('华为账号登录失败，请稍后重试');
     } finally {
       this.busy = false;
     }
@@ -105,6 +158,32 @@ export struct ProfileView {
     .padding({ top: 10, bottom: 10 })
   }
 
+  /** Compliance notice that sits under the official sign-in button. */
+  @Builder
+  agreementNotice() {
+    Flex({ wrap: FlexWrap.Wrap, justifyContent: FlexAlign.Center, alignItems: ItemAlign.Center }) {
+      Text('登录即表示你已阅读并同意')
+        .fontSize(11)
+        .fontColor($r('app.color.text_tertiary'))
+      Text('《用户协议》')
+        .fontSize(11)
+        .fontColor($r('app.color.accent_primary'))
+        .onClick(() => {
+          this.openDoc(DocKind.TERMS);
+        })
+      Text('与')
+        .fontSize(11)
+        .fontColor($r('app.color.text_tertiary'))
+      Text('《隐私政策》')
+        .fontSize(11)
+        .fontColor($r('app.color.accent_primary'))
+        .onClick(() => {
+          this.openDoc(DocKind.PRIVACY);
+        })
+    }
+    .width('100%')
+  }
+
   build() {
     Scroll() {
       Column({ space: 14 }) {
@@ -116,7 +195,7 @@ export struct ProfileView {
 
         Column({ space: 10 }) {
           Row({ space: 12 }) {
-            Text(this.ownerKey === Constants.OWNER_LOCAL ? '未' : this.ownerName.substring(0, 1))
+            Text(this.avatarChar())
               .fontSize(22)
               .fontWeight(FontWeight.Bold)
               .fontColor(Color.White)
@@ -143,12 +222,16 @@ export struct ProfileView {
           .width('100%')
 
           if (this.ownerKey === Constants.OWNER_LOCAL) {
-            Button('华为账号登录')
+            Column({ space: 8 }) {
+              Row() {
+                LoginWithHuaweiIDButton({ params: this.loginParams, controller: this.loginController })
+              }
               .width('100%')
-              .enabled(!this.busy)
-              .onClick(() => {
-                this.signIn();
-              })
+              .height(44)
+
+              this.agreementNotice()
+            }
+            .width('100%')
           } else {
             Row({ space: 10 }) {
               Button('立即同步')

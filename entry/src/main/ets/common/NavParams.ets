@@ -11,3 +11,8 @@ export interface WordDetailParams {
   wordSlug: string;
   bookSlug: string;
 }
+
+/** Payload for the in-app legal documents (privacy policy / user agreement). */
+export interface DocParams {
+  docKind: string;
+}

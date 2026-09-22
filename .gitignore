@@ -10,6 +10,7 @@
 /.clang-tidy
 **/.test
 /.appanalyzer
+.DS_Store
 
 # Generated offline corpus — rebuild with tools/dataset/dataset.mjs
 /tools/dataset/work/

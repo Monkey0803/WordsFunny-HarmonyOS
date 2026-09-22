@@ -13,7 +13,9 @@
 - **单词详情**：音标（美/英）、发音、记忆提示、释义、短语、例句、同义词、同根词，可标记掌握
 - **搜索**：跨全部词书检索（与上游一致的包含匹配、300ms 防抖）
 - **发音**：优先使用系统**离线 TTS**，无网可用；可选开启在线真人发音（默认关闭，带本地缓存）
-- **账号与同步**：华为账号登录（`@kit.AccountKit`）→ `unionID` 作为数据归属键 → AGC 云数据库同步
+- **账号与同步**：官方 `LoginWithHuaweiIDButton` 承载登录入口与隐私协议弹窗 →
+  `unionID` 作为数据归属键 → AGC 云数据库同步
+- **法务页**：内置《隐私政策》与《用户协议》（设置 → 法律条款），登录按钮下方也可直接跳转
 - **沉浸光感**：`uiMaterial.ImmersiveMaterial` 沉浸材质 + HDS（`@kit.UIDesignKit`）
   `HdsNavigation` / `HdsTabs` 悬浮页签 + 沉浸式全屏与避让区适配，并按系统材质策略与设备算力降级
 
@@ -24,8 +26,8 @@ Index (启动引导：导入词库 → 就绪)
  └ MainShell  HdsNavigation + HdsTabs（词书 / 搜索 / 我的 / 设置）
     ├ BooksView ──push──▶ WordsPage ──push──▶ WordDetailPage
     ├ SearchView ─push──▶ WordDetailPage
-    ├ ProfileView   华为账号 + 云同步
-    └ SettingsView   外观 / 在线发音 / 词库 / 关于
+    ├ ProfileView   官方登录组件 + 云同步 ──push──▶ DocPage
+    └ SettingsView   外观 / 在线发音 / 词库 / 关于 / 法律条款 ──push──▶ DocPage
 
 repository (Book / Word / Progress)   service (Audio / Account / Sync / Preferences)
         └ DatabaseManager（预置 SQLite 导入 + RdbStore）        └ CredentialStore（Asset Store）
@@ -95,22 +97,37 @@ node tools/dataset/dataset.mjs sqlite && node tools/dataset/dataset.mjs pack
 - AGC 应用需配置**签名证书 SHA-256 指纹**，否则报 `1001500001`
 - `entry/src/main/module.json5` 中的 `client_id` 需替换为真实 AGC Client ID（当前为占位值）
 - 需申请华为账号 `profile` scope（用于昵称/头像）
-- **合规待办**：正式上架应改用官方 `LoginWithHuaweiIDButton` 组件承载隐私协议 UI，
-  当前 `ProfileView` 用普通按钮调用同一套 Account Kit 授权接口
+- 登录入口已是官方 `LoginWithHuaweiIDButton`，协议弹窗由 Account Kit 承载
+  （`setAgreementStatus(NOT_ACCEPTED)`）。该组件只返回
+  `unionID/openID/authorizationCode/idToken`，因此昵称与头像改由
+  `AccountService.enrichProfile()` 在登录成功后**补取**：用户拒绝或调用失败时回落到
+  「华为账号用户」，不影响登录与同步
+- **待真机确认**：补取 profile 会额外触发一次系统授权页，需确认实际观感是否可接受
 
 ### 3. 云同步（AGC Cloud Foundation）
 - 开通 AGC **云数据库**，创建对象类型 `WordProgressEntity`、`StarBookEntity`
-  （字段见 `service/SyncService.ets`），并导出 `app-schema.json` 放入
-  `entry/src/main/resources/rawfile/`
+  （字段见 `service/SyncService.ets`）
+- 仓库里的 `entry/src/main/resources/rawfile/app-schema.json` 是**按 AGC 导出格式手写的草稿**，
+  用来锁定字段、主键与权限；上架前必须用 AGC 控制台导出的同名文件覆盖，否则会与云侧版本不匹配
+- **安全待办**：同步查询按 `unionId` 过滤是在端侧完成的，而 AGC 权限模型无法表达
+  「只能读写自己 unionId 的行」。草稿已不开放 `World` 读权限，但 `Authenticated` 仍可读到其他用户的记录。
+  正式上线前应改为按数据创建者隔离，或经云函数中转鉴权
 - `AuthProvider.getAccessToken` 需要返回 AGC 可接受的凭据；当前实现返回登录时保存的
   Huawei ID `idToken`。若 AGC 侧要求其它凭据，需改为经云函数中转
 
 ### 4. 隐私政策与用户协议页
-上架必需，尚未实现。
+已实现：正文在 `common/Documents.ets`，页面为 `pages/DocPage.ets`（NavDestination），
+入口在「设置 → 法律条款」以及登录按钮下方的合规提示。
+
+- **待填写**：`Documents.ets` 顶部的 `DEVELOPER_CONTACT` 仍是占位文本，上架前必须替换为
+  真实联系方式，并在 AGC 上架资料中填写同一份隐私政策
+- 正文为通用模板，尚未经过法务审阅
 
 ## 已知限制
 
 - 未做账号/评论/点赞（上游这些功能依赖自建服务端）
 - 学习日历未实现
 - `AuthProvider` 凭据链路未在真机验证（本机无可用设备/模拟器）
+- 官方登录组件与 profile 补取流程同样只通过编译验证，实际弹窗次数与观感待真机确认
+- 法务页正文是通用模板，未经法务审阅；开发者联系方式仍是占位文本
 - 沉浸光感的一镜到底转场、折叠屏形态适配尚未覆盖

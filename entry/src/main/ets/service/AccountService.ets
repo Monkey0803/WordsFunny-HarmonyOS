@@ -15,53 +15,101 @@ export interface AccountProfile {
 /**
  * Huawei account sign-in.
  *
- * Uses the authorization flow with the `profile` scope so the app can show the
- * user's nickname and avatar locally. The unionID becomes the data owner key,
- * which is what isolates one account's learning progress from another's.
+ * The sign-in entry point is the official `LoginWithHuaweiIDButton` component in
+ * `ProfileView`, which returns unionID / openID / authorizationCode / idToken and
+ * hosts the privacy-agreement UI that AppGallery requires. unionID becomes the
+ * data owner key, which is what isolates one account's learning progress from
+ * another's; nickname and avatar are then fetched on a best-effort basis with the
+ * `profile` scope.
  *
  * Prerequisites (AppGallery Connect): the app must be registered with a matching
  * bundleName and signing fingerprint, the Client ID must be declared in
  * module.json5 metadata as `client_id`, and the `profile` scope must be granted.
  */
 export class AccountService {
-  static async signIn(): Promise<AccountProfile> {
-    const provider = new authentication.HuaweiIDProvider();
-    const request = provider.createAuthorizationWithHuaweiIDRequest();
-    request.scopes = ['profile'];
-    request.state = util.generateRandomUUID();
-    request.forceAuthorization = false;
-
-    const controller = new authentication.AuthenticationController();
-    const rawResponse: authentication.AuthenticationResponse = await controller.executeRequest(request);
-    const response = rawResponse as authentication.AuthorizationWithHuaweiIDResponse;
-    const credential: authentication.AuthorizationWithHuaweiIDCredential | undefined = response.data;
-    if (credential === undefined) {
-      throw new Error('华为账号未返回授权凭据');
-    }
-    const unionId: string = credential.unionID ?? '';
+  /**
+   * Completes sign-in from the credential handed back by the official
+   * `LoginWithHuaweiIDButton` component.
+   *
+   * The button only returns identity fields (unionID / openID / authorizationCode
+   * / idToken): nickname and avatar belong to the `profile` scope, which the
+   * button cannot request. They are filled in afterwards by enrichProfile(),
+   * and the account works with unionID alone if that step is skipped or fails.
+   */
+  static async signInWithCredential(unionId: string, openId: string, idToken: string): Promise<AccountProfile> {
     if (unionId.length === 0) {
       throw new Error('华为账号未返回 unionID，无法建立账号档案');
     }
-    const profile: AccountProfile = {
-      unionId: unionId,
-      openId: credential.openID ?? '',
-      nickName: credential.nickName ?? '',
-      avatarUri: credential.avatarUri ?? '',
-    };
-    const token: string = credential.idToken ?? '';
-    if (token.length > 0) {
-      const stored: boolean = await CredentialStore.saveToken(token);
+    if (idToken.length > 0) {
+      const stored: boolean = await CredentialStore.saveToken(idToken);
       if (!stored) {
         Logger.warn(Constants.TAG, 'identity token could not be persisted to the asset store');
       }
     }
+    const profile: AccountProfile = {
+      unionId: unionId,
+      openId: openId,
+      nickName: '',
+      avatarUri: '',
+    };
     return profile;
   }
 
+  /**
+   * Best-effort fetch of the nickname and avatar through the `profile` scope.
+   *
+   * This runs after the button flow has already signed the user in, so it never
+   * throws: a failure (or a user who declines) simply leaves the locally derived
+   * display name in place.
+   */
+  static async enrichProfile(base: AccountProfile): Promise<AccountProfile> {
+    try {
+      const provider = new authentication.HuaweiIDProvider();
+      const request = provider.createAuthorizationWithHuaweiIDRequest();
+      request.scopes = ['profile'];
+      request.state = util.generateRandomUUID();
+      request.forceAuthorization = false;
+
+      const controller = new authentication.AuthenticationController();
+      const rawResponse: authentication.AuthenticationResponse = await controller.executeRequest(request);
+      const response = rawResponse as authentication.AuthorizationWithHuaweiIDResponse;
+      const credential: authentication.AuthorizationWithHuaweiIDCredential | undefined = response.data;
+      if (credential === undefined) {
+        return base;
+      }
+      const unionId: string = credential.unionID ?? '';
+      const profile: AccountProfile = {
+        unionId: unionId.length > 0 ? unionId : base.unionId,
+        openId: credential.openID ?? base.openId,
+        nickName: credential.nickName ?? '',
+        avatarUri: credential.avatarUri ?? '',
+      };
+      if (profile.nickName.length === 0 && profile.avatarUri.length === 0) {
+        return base;
+      }
+      Logger.info(Constants.TAG, `profile enriched for ${profile.unionId}`);
+      return profile;
+    } catch (err) {
+      Logger.warn(Constants.TAG, `profile enrichment skipped: ${err}`);
+      return base;
+    }
+  }
+
+  /**
+   * Display name shown in the UI and stored as the local owner name.
+   *
+   * Always non-empty so the avatar bubble has a glyph even when the user
+   * declined the profile scope.
+   */
+  static displayName(profile: AccountProfile): string {
+    return profile.nickName.length > 0 ? profile.nickName : '华为账号用户';
+  }
+
   static persistProfile(context: object, profile: AccountProfile): void {
+    const name: string = AccountService.displayName(profile);
     PreferencesService.putString(Constants.KEY_OWNER, profile.unionId);
-    PreferencesService.putString(Constants.KEY_OWNER_NAME, profile.nickName);
-    Logger.info(Constants.TAG, `signed in as ${profile.nickName} (${profile.unionId})`);
+    PreferencesService.putString(Constants.KEY_OWNER_NAME, name);
+    Logger.info(Constants.TAG, `signed in as ${name} (${profile.unionId})`);
   }
 
   static async signOut(): Promise<void> {

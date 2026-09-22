@@ -75,8 +75,19 @@ hdc install -r entry/build/default/outputs/default/entry-default-unsigned.hap
 hdc shell aa start -a EntryAbility -b com.learnenglish.wordsfunny
 ```
 
-> 当前 `build-profile.json5` 未配置签名，构建产出未签名 HAP。真机安装前需在 DevEco Studio
-> 中配置自动签名（`signingConfigs`）。
+> **签名与产物**：`build-profile.json5` 入库时 `signingConfigs` 为空，构建产出
+> `entry-default-unsigned.hap`（**只能装到本地模拟器**，真机报 `9568320 no signature file`）。
+> 需要真机包时先用 DevEco Studio 配置自动签名（`File → Project Structure → Signing Configs`），
+> 再把那份机器相关的配置移出仓库：
+>
+> ```sh
+> node tools/sign/signing.mjs apply   # 从本地快照注入，然后 hvigorw 产出 entry-default-signed.hap
+> node tools/sign/signing.mjs save    # 提交前执行：快照到不入库的 signing.local.json5 并把入库文件置空
+> node tools/sign/signing.mjs status  # 查看当前处于 APPLIED 还是 CLEAN
+> ```
+>
+> hvigor 没有签名配置的本地覆盖机制，所以真配置只能存在不入库的 `signing.local.json5` 里
+> （内含本机绝对路径与设备绑定口令）。
 
 ## 词库生成
 

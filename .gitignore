@@ -15,3 +15,7 @@
 # Generated offline corpus — rebuild with tools/dataset/dataset.mjs
 /tools/dataset/work/
 /entry/src/main/resources/rawfile/wordsfunny/db/
+
+# Signing configuration (absolute paths + machine-bound passwords).
+# Snapshot it with `node tools/sign/signing.mjs save` before committing.
+/signing.local.json5

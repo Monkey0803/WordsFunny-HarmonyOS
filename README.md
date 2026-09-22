@@ -8,7 +8,10 @@
 
 ## 功能
 
-- **词书**：80 本词书，收藏（★）与「只看收藏」筛选，展示每本书已掌握进度
+- **词书**：58 本内置词书（80 本词书去掉 22 本与正序版重复的乱序版）。首页只有
+  「我的词书」——**收藏（★）后才出现在首页**，取消收藏即移除；**词书库**页按类型
+  （小学 / 初中 / 高中 / 四级 / 六级 / 考研 / 专四 / 专八 / 出国 / 商务）浏览全部词书并收藏，
+  每本展示已掌握进度
 - **词表**：全部 / 已掌握 / 未掌握 三种视图，20 条分页 + 触底加载
 - **单词详情**：音标（美/英）、发音、记忆提示、释义、短语、例句、同义词、同根词，可标记掌握
 - **搜索**：跨全部词书检索（与上游一致的包含匹配、300ms 防抖）
@@ -24,7 +27,8 @@
 ```
 Index (启动引导：导入词库 → 就绪)
  └ MainShell  HdsNavigation + HdsTabs（词书 / 搜索 / 我的 / 设置）
-    ├ BooksView ──push──▶ WordsPage ──push──▶ WordDetailPage
+    ├ BooksView 我的词书 ──push──▶ BookStorePage 词书库（按类型浏览 + 收藏）
+    │                    └──────▶ WordsPage ──push──▶ WordDetailPage
     ├ SearchView ─push──▶ WordDetailPage
     ├ ProfileView   本机学习数据（无账号）
     └ SettingsView   外观 / 在线发音 / 词库 / 关于 / 法律条款 ──push──▶ DocPage
@@ -39,6 +43,8 @@ repository (Book / Word / Progress)   service (Audio / Preferences / ·Account /
 
 1. `tools/dataset` 从公开 API 生成 `wordsfunny.db`，打包为
    `rawfile/wordsfunny/db/wordsfunny.db.zip`，并写出 `meta.json`（`dataVersion`、行数、字节数、sha256）。
+   建库时按 `SKIP_PATTERNS` 跳过**乱序版**（与其正序版同词同封面，只在排列顺序上不同），
+   故随机书单 80 本、实际入库 58 本；`build-report.json` 用 `duplicateBooks` 单独上报这类主动排除。
 2. 首次启动（或 `dataVersion` 变化时），`DatabaseManager` 先校验可用空间，然后分块把 zip 从 HAP
    复制到缓存目录，`zlib.decompressFile` 解压到 `<databaseDir>/rdb/wordsfunny/`。
 3. 通过 `StoreConfig.customDir = 'wordsfunny'` 让 `relationalStore` **直接打开这份预置库**，
@@ -114,7 +120,8 @@ node tools/dataset/accept.mjs --keep-going    # 一步失败也跑完，最后�
 ```
 
 它不只跑流程，还会**校验产物**：`meta.json` 与 `build-report.json` 的书数/词数/详情行数、
-跳过清单是否等于未抓取的书、DB 的字节数与 SHA-256、zip 内 DB 与磁盘 DB 是否逐字节一致，
+未抓取清单是否等于「目录里既没入库、也不是主动跳过的乱序版」、DB 的字节数与 SHA-256、
+zip 内 DB 与磁盘 DB 是否逐字节一致，
 以及 HAP 里是否真的打进了新语料（`meta.json` 逐字节、DB zip 按 SHA-256、`app-schema.json` 存在）。
 DevEco 路径取自 `$DEVECO_HOME`（默认 `/Applications/DevEco-Studio.app/Contents`），
 无 DevEco 时用 `--no-build`。

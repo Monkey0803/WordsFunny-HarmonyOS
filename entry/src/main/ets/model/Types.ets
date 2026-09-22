@@ -8,6 +8,8 @@ export interface BookItem {
   name: string;
   coverLocal: string;
   wordsCount: number;
+  /** Browse bucket key (see BookCategories); derived from the slug, not stored. */
+  category: string;
 }
 
 export interface WordItem {

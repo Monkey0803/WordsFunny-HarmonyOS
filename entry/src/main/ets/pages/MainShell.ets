@@ -4,6 +4,7 @@ import { ProfileView } from '../components/ProfileView';
 import { SearchView } from '../components/SearchView';
 import { SettingsView } from '../components/SettingsView';
 import { DocParams, WordsParams, WordDetailParams } from '../common/NavParams';
+import { BookStorePage } from './BookStorePage';
 import { DocPage } from './DocPage';
 import { WordsPage } from './WordsPage';
 import { WordDetailPage } from './WordDetailPage';
@@ -32,6 +33,8 @@ export struct MainShell {
       })
     } else if (name === 'DocPage') {
       DocPage({ docKind: (param as DocParams).docKind })
+    } else if (name === 'BookStorePage') {
+      BookStorePage({ pathStack: this.pathStack })
     }
   }
 

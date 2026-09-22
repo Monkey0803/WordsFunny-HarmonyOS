@@ -16,3 +16,8 @@ export interface WordDetailParams {
 export interface DocParams {
   docKind: string;
 }
+
+/** 词书库 takes no real payload, but the stack requires a typed param object. */
+export interface BookStoreParams {
+  from: string;
+}

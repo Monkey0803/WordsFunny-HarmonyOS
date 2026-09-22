@@ -1,4 +1,5 @@
 import { relationalStore } from '@kit.ArkData';
+import { BookCategories } from '../common/BookCategories';
 import {
   BookItem,
   CognateItem,
@@ -15,12 +16,16 @@ import {
  */
 export class Rows {
   static book(rs: relationalStore.ResultSet): BookItem {
+    const slug: string = rs.getString(rs.getColumnIndex('slug'));
     const item: BookItem = {
       id: rs.getLong(rs.getColumnIndex('id')),
-      slug: rs.getString(rs.getColumnIndex('slug')),
+      slug: slug,
       name: rs.getString(rs.getColumnIndex('name')),
       coverLocal: rs.getString(rs.getColumnIndex('coverLocal')),
       wordsCount: rs.getLong(rs.getColumnIndex('wordsCount')),
+      // The corpus has no category column, so the bucket is derived from the slug here
+      // rather than stored. Every BookItem comes through this mapper.
+      category: BookCategories.keyOf(slug),
     };
     return item;
   }

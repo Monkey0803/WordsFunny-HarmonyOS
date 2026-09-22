@@ -566,7 +566,10 @@ async function cmdPack() {
   const sha256 = createHash('sha256').update(await readFile(dbPath)).digest('hex');
 
   const meta = {
-    dataVersion: new Date().toISOString().slice(0, 10) + '.1',
+    // Content-derived: a repack with a different corpus must produce a different
+    // version, otherwise a device that already imported today's build would skip
+    // the import even though the shipped data changed.
+    dataVersion: `${new Date().toISOString().slice(0, 10)}.1-${sha256.slice(0, 8)}`,
     source: BASE,
     generatedAt: new Date().toISOString(),
     books: report.builtBooks.length,

@@ -36,9 +36,14 @@ export type ImportProgress = (stage: ImportStage, percent: number, message: stri
  *
  * The corpus is shipped as a pre-built SQLite file inside a zip in rawfile.
  * On first launch (or when meta.json's dataVersion changes) the zip is copied
- * out of the HAP into the cache, extracted into `<databaseDir>/wordsfunny/`,
- * and then opened by relationalStore through `customDir` — so the store path
- * is explicit rather than relying on relationalStore's default layout.
+ * out of the HAP into the cache, extracted into the directory relationalStore
+ * resolves `customDir` to, and then opened through that same `customDir` — so the
+ * store path is explicit rather than relying on relationalStore's default layout.
+ *
+ * That directory is `<databaseDir>/rdb/<customDir>/`: relationalStore appends
+ * `customDir` under its own `rdb` root, which is not what the SDK wording suggests.
+ * Extracting one level too high makes the store silently create an empty database
+ * instead of opening the corpus; assertCorpus() is what catches it.
  */
 export class DatabaseManager {
   private static store: relationalStore.RdbStore | undefined = undefined;
@@ -55,8 +60,9 @@ export class DatabaseManager {
     return DatabaseManager.store !== undefined;
   }
 
+  /** Directory that holds the imported corpus, matching where the store looks. */
   static databaseDirOf(context: common.UIAbilityContext): string {
-    return `${context.databaseDir}/${Constants.DB_CUSTOM_DIR}`;
+    return `${context.databaseDir}/${Constants.DB_STORE_ROOT}/${Constants.DB_CUSTOM_DIR}`;
   }
 
   static databasePathOf(context: common.UIAbilityContext): string {
@@ -230,7 +236,13 @@ export class DatabaseManager {
 
   /** Removes the imported corpus so the next init re-imports it. */
   static async resetImport(context: common.UIAbilityContext): Promise<void> {
+    const store: relationalStore.RdbStore | undefined = DatabaseManager.store;
     DatabaseManager.store = undefined;
+    if (store !== undefined) {
+      // Close before deleting: otherwise the store keeps writing to the unlinked
+      // file and the deletion can appear to have no effect.
+      await store.close();
+    }
     const dbPath: string = DatabaseManager.databasePathOf(context);
     DatabaseManager.safeUnlink(`${dbPath}-wal`);
     DatabaseManager.safeUnlink(`${dbPath}-shm`);

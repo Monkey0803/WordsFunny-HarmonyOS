@@ -10,6 +10,15 @@ export class Constants {
   // ---- relational store ----
   static readonly DB_NAME: string = 'wordsfunny.db';
   static readonly DB_CUSTOM_DIR: string = 'wordsfunny';
+  /**
+   * relationalStore resolves `customDir` under `<databaseDir>/rdb/`, although the
+   * SDK only says "relative to the database directory". Verified on the HarmonyOS
+   * 7.0.0 emulator: with customDir='wordsfunny' the store opened
+   * <databaseDir>/rdb/wordsfunny/wordsfunny.db and created an empty one there,
+   * while the extracted corpus sat unused in <databaseDir>/wordsfunny/. The corpus
+   * must therefore be extracted under this root for the store to open it.
+   */
+  static readonly DB_STORE_ROOT: string = 'rdb';
 
   // ---- preferences ----
   static readonly PREF_STORE: string = 'wordsfunny_prefs';

@@ -13,17 +13,43 @@ export struct WordsPage {
   @Prop bookName: string = '';
   pathStack: NavPathStack = new NavPathStack();
   @StorageLink('ownerKey') ownerKey: string = Constants.OWNER_LOCAL;
+  /** Word detail (or a sync) can write progress; refresh the derived state when it does. */
+  @StorageLink('dataRevision') @Watch('onRevisionChanged') revision: number = 0;
   @State tab: ListTabType = ListTabType.ALL;
   @State loading: boolean = true;
   @State loadingMore: boolean = false;
   @State hasMore: boolean = true;
   @State emptyText: string = '';
-  doneSlugs: string[] = [];
+  // @State, not a plain field: assigning a refreshed list must re-render the rows'
+  // mastered chips.
+  @State doneSlugs: string[] = [];
   private source: ListDataSource<WordItem> = new ListDataSource<WordItem>();
   private cursor: number = 0;
 
   aboutToAppear(): void {
     this.reload();
+  }
+
+  /**
+   * Fired when progress is written elsewhere — most importantly by the word
+   * detail page this list pushes. The "all" tab only draws the mastered chip from
+   * doneSlugs, so refreshing that is enough; the filtered tabs list rows by
+   * progress and need a full reload.
+   */
+  onRevisionChanged(): void {
+    if (this.tab === ListTabType.ALL) {
+      this.refreshDoneSlugs();
+    } else {
+      this.reload();
+    }
+  }
+
+  private async refreshDoneSlugs(): Promise<void> {
+    try {
+      this.doneSlugs = await ProgressRepository.doneSlugsOfBook(this.ownerKey, this.bookSlug);
+    } catch (err) {
+      Logger.warn(Constants.TAG, `refresh done state failed: ${err}`);
+    }
   }
 
   private async reload(): Promise<void> {

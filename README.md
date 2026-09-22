@@ -53,6 +53,9 @@ repository (Book / Word / Progress)   service (Audio / Preferences / ·Account /
    解压路径必须带上这层 `rdb`，否则 store 会在旁边**新建一个空库且不报错**——该问题已在
    模拟器（HarmonyOS 7.0.0.23）与真机（PLR-AL00 / 7.0.0.107）复现并修复。
 4. 应用运行时用幂等 DDL 创建本地表（`StarBook`、`WordProgress`、`PendingOp`）。
+5. 重新导入时会连同 store 的 `-wal`/`-shm`/`-dwr`/`-compare` sidecar 一起删除；若打开仍失败
+   （例如上个版本留下的半成品库），`init` 会**自动重建一次**再打开，而不是让应用停在
+   `14800011 database corrupted` 上等人清数据。该问题已在真机（PLR-AL00 / 7.0.0.107）上复现并修复。
 
 ### 多账号隔离（本版本未启用）
 

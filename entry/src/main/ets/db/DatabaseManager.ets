@@ -95,12 +95,44 @@ export class DatabaseManager {
       securityLevel: relationalStore.SecurityLevel.S1,
       customDir: Constants.DB_CUSTOM_DIR,
     };
-    const store: relationalStore.RdbStore = await DatabaseManager.openStore(context, config);
+    const store: relationalStore.RdbStore =
+      await DatabaseManager.openOrRebuild(context, config, dbDir, dbPath, meta, onProgress);
     DatabaseManager.store = store;
     await DatabaseManager.ensureLocalTables(store);
     await DatabaseManager.assertCorpus(store, meta);
     DatabaseManager.report(onProgress, ImportStage.READY, 100, '就绪');
     Logger.info(Constants.TAG, 'corpus ready');
+  }
+
+  /**
+   * Opens the store, rebuilding the corpus once if it cannot be opened.
+   *
+   * A store left behind by an interrupted import — or by an import that extracted over an
+   * older corpus while stale `-wal`/`-shm` sidecars were still on disk — fails to open as
+   * "database corrupted" forever, because the dataVersion marker was already written and
+   * the next launch therefore skips the import. Re-importing here is what actually recovers
+   * the install instead of leaving it bricked until the user clears app data.
+   */
+  private static async openOrRebuild(
+    context: common.UIAbilityContext,
+    config: relationalStore.StoreConfig,
+    dbDir: string,
+    dbPath: string,
+    meta: ImportMeta,
+    onProgress?: ImportProgress,
+  ): Promise<relationalStore.RdbStore> {
+    try {
+      return await DatabaseManager.openStore(context, config);
+    } catch (err) {
+      Logger.warn(
+        Constants.TAG,
+        `open failed, rebuilding corpus: ${DatabaseManager.describe(err as BusinessError)}`,
+      );
+    }
+    DatabaseManager.report(onProgress, ImportStage.EXTRACTING, 80, '词库损坏，正在重建');
+    await DatabaseManager.importCorpus(context, dbDir, dbPath, meta, onProgress);
+    PreferencesService.putString(Constants.KEY_DATA_VERSION, meta.dataVersion);
+    return DatabaseManager.openStore(context, config);
   }
 
   /** Opens the corpus store, naming the step when it fails. */
@@ -173,8 +205,11 @@ export class DatabaseManager {
         throw new Error(`创建词库目录失败：${DatabaseManager.describe(err as BusinessError)}`);
       }
     }
-    // Drop stale artefacts so a failed earlier attempt cannot be picked up.
-    DatabaseManager.safeUnlink(dbPath);
+    // Drop stale artefacts so a failed earlier attempt cannot be picked up. The store's
+    // sidecars must go too: re-extracting over an install from an older `dataVersion`
+    // leaves a stale -wal/-shm beside the fresh database, and SQLite then reports the
+    // whole store as corrupted (14800011) on open.
+    DatabaseManager.removeStoreFiles(dbPath);
     const zipPath: string = `${context.cacheDir}/wordsfunny-corpus.zip`;
     DatabaseManager.safeUnlink(zipPath);
 
@@ -303,6 +338,21 @@ export class DatabaseManager {
     }
   }
 
+  /**
+   * Deletes the store and every sidecar relationalStore keeps beside it.
+   *
+   * `-wal`/`-shm` are SQLite's; `-dwr`/`-compare` are relationalStore's own double-write
+   * and comparison files. Leaving any of them behind next to a freshly extracted database
+   * makes the next open fail as "database corrupted".
+   */
+  private static removeStoreFiles(dbPath: string): void {
+    DatabaseManager.safeUnlink(`${dbPath}-wal`);
+    DatabaseManager.safeUnlink(`${dbPath}-shm`);
+    DatabaseManager.safeUnlink(`${dbPath}-dwr`);
+    DatabaseManager.safeUnlink(`${dbPath}-compare`);
+    DatabaseManager.safeUnlink(dbPath);
+  }
+
   /** Removes the imported corpus so the next init re-imports it. */
   static async resetImport(context: common.UIAbilityContext): Promise<void> {
     const store: relationalStore.RdbStore | undefined = DatabaseManager.store;
@@ -316,14 +366,7 @@ export class DatabaseManager {
         Logger.warn(Constants.TAG, `closing the store failed: ${DatabaseManager.describe(err as BusinessError)}`);
       }
     }
-    const dbPath: string = DatabaseManager.databasePathOf(context);
-    DatabaseManager.safeUnlink(`${dbPath}-wal`);
-    DatabaseManager.safeUnlink(`${dbPath}-shm`);
-    // relationalStore also keeps double-write and comparison sidecars next to the
-    // store file; leaving them behind leaves stale pages for the next import.
-    DatabaseManager.safeUnlink(`${dbPath}-dwr`);
-    DatabaseManager.safeUnlink(`${dbPath}-compare`);
-    DatabaseManager.safeUnlink(dbPath);
+    DatabaseManager.removeStoreFiles(DatabaseManager.databasePathOf(context));
     PreferencesService.remove(Constants.KEY_DATA_VERSION);
     Logger.info(Constants.TAG, 'corpus import reset');
   }

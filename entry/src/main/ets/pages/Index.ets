@@ -5,6 +5,7 @@ import { Logger } from '../common/Logger';
 import { DatabaseManager, ImportStage } from '../db/DatabaseManager';
 import { PreferencesService } from '../service/PreferencesService';
 import { AudioService } from '../service/AudioService';
+import { ShelfService } from '../service/ShelfService';
 import { MainShell } from './MainShell';
 
 enum BootPhase {
@@ -40,6 +41,10 @@ struct Index {
     this.errorText = '';
     try {
       const context: common.UIAbilityContext = this.hostContext();
+      // Read the import marker before `init` overwrites it: it is the only signal that
+      // tells a genuinely fresh install from an upgrade with a shelf of its own.
+      PreferencesService.init(context);
+      const hadCorpus: boolean = PreferencesService.getString(Constants.KEY_DATA_VERSION, '').length > 0;
       await DatabaseManager.init(context, (stage: ImportStage, percent: number, message: string) => {
         this.stageText = message;
         this.percent = percent;
@@ -50,6 +55,7 @@ struct Index {
       const storedName: string = PreferencesService.getString(Constants.KEY_OWNER_NAME, '');
       AppStorage.setOrCreate<string>('ownerKey', storedOwner);
       AppStorage.setOrCreate<string>('ownerName', storedName);
+      await ShelfService.seedIfFirstRun(storedOwner, !hadCorpus);
       this.phase = BootPhase.READY;
       Logger.info(Constants.TAG, `boot ready (owner=${storedOwner})`);
     } catch (err) {

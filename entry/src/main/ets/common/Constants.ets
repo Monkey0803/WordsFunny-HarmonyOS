@@ -27,11 +27,19 @@ export class Constants {
   static readonly KEY_OWNER_NAME: string = 'ownerName';
   static readonly KEY_THEME: string = 'themeMode';
   static readonly KEY_ONLINE_AUDIO: string = 'onlineAudio';
+  /** Set once the starter shelf has been considered; keeps it from ever re-seeding. */
+  static readonly KEY_SHELF_SEEDED: string = 'shelfSeeded';
 
   // ---- domain ----
   static readonly PAGE_SIZE: number = 20;
   static readonly OWNER_LOCAL: string = 'local';
   static readonly AUDIO_DICT_BASE: string = 'https://dict.youdao.com/dictvoice';
+  /**
+   * Books a brand-new install starts with, so the home shelf is not an empty screen.
+   * 首页只显示收藏，所以全新安装必须有点东西。All three ship in the corpus; a slug missing
+   * from the store is skipped at seed time, so trimming the corpus only shrinks this list.
+   */
+  static readonly DEFAULT_SHELF_SLUGS: string[] = ['CET4_1', 'CET6_1', 'KaoYan_1'];
 
   // ---- AGC Cloud Foundation ----
   static readonly CLOUD_ZONE: string = 'wordsfunny';

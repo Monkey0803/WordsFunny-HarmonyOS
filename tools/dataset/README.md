@@ -34,12 +34,17 @@ node tools/dataset/accept.mjs                          # ONE COMMAND: sqlite -> 
 artifacts instead of trusting them — `meta.json` against `build-report.json`, the
 database hash on disk, the database inside `wordsfunny.db.zip`, and the corpus
 actually embedded in the built HAP (`meta.json` byte-for-byte, the DB zip by
-SHA-256, plus `app-schema.json`). Exit code is 1 when any step or check fails.
+SHA-256, plus `app-schema.json`). It verifies **the signed package**
+(`entry-default-signed.hap`) whenever a `signingConfigs` block exists and runs
+`hap-sign-tool verify-app` on it — that tool still exits 0 when it rejects a
+package, so the check matches its output text. Without signing it reports the
+unsigned package as emulator-only, since real devices reject it with error
+`9568320`. Exit code is 1 when any step or check fails.
 
 ```sh
 node tools/dataset/accept.mjs --no-build      # corpus + packaging + schema only
 node tools/dataset/accept.mjs --keep-going    # finish every step, then report all failures
-node tools/dataset/accept.mjs --require-all   # final gate: fail unless all 80 books are fetched
+node tools/dataset/accept.mjs --require-all   # final gate: every book fetched AND the artifact signed
 ```
 
 DevEco Studio is looked up at `$DEVECO_HOME` (default

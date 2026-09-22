@@ -11,11 +11,13 @@
  *   - the database inside wordsfunny.db.zip is byte-identical to that database
  *   - the built HAP really embeds the new corpus: meta.json byte-for-byte and the
  *     database zip by SHA-256, plus app-schema.json is present
+ *   - the verified artifact is the signed one (entry-default-signed.hap when a
+ *     signingConfigs block exists) and it passes hap-sign-tool verify-app
  *
  * Usage:
  *   node tools/dataset/accept.mjs                 # full run, including the HAP build
  *   node tools/dataset/accept.mjs --no-build      # corpus + packaging + schema only
- *   node tools/dataset/accept.mjs --require-all   # fail if any catalog book is unfetched
+ *   node tools/dataset/accept.mjs --require-all   # final gate: all books fetched AND signed
  *   node tools/dataset/accept.mjs --keep-going    # run every step, then report all failures
  *
  * Exit code is 1 when any step fails or any check does not hold.
@@ -23,7 +25,8 @@
 
 import { spawnSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
-import { createReadStream, existsSync, readFileSync, statSync } from 'node:fs';
+import { createReadStream, existsSync, mkdtempSync, readFileSync, rmSync, statSync } from 'node:fs';
+import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
@@ -31,9 +34,16 @@ const HERE = path.dirname(fileURLToPath(import.meta.url));
 const ROOT = path.resolve(HERE, '..', '..');
 const WORK = path.join(HERE, 'work');
 const OUT = path.join(ROOT, 'entry', 'src', 'main', 'resources', 'rawfile', 'wordsfunny');
-const HAP = path.join(
-  ROOT, 'entry', 'build', 'default', 'outputs', 'default', 'entry-default-unsigned.hap',
-);
+const OUT_DIR = path.join(ROOT, 'entry', 'build', 'default', 'outputs', 'default');
+
+// The signed artifact is the one that can be installed on a device; the unsigned
+// one still exists whenever a build runs without signingConfigs and is only good
+// for the local emulator. Verify whichever the build actually produced, preferring
+// the signed package.
+const SIGNED_HAP = path.join(OUT_DIR, 'entry-default-signed.hap');
+const UNSIGNED_HAP = path.join(OUT_DIR, 'entry-default-unsigned.hap');
+const HAP = existsSync(SIGNED_HAP) ? SIGNED_HAP : UNSIGNED_HAP;
+const HAP_IS_SIGNED = HAP === SIGNED_HAP;
 
 const flags = new Set(process.argv.slice(2));
 const DO_BUILD = !flags.has('--no-build');
@@ -44,6 +54,14 @@ const DEVECO_HOME = process.env.DEVECO_HOME ?? '/Applications/DevEco-Studio.app/
 const JAVA_HOME = process.env.DEVECO_JAVA ?? path.join(DEVECO_HOME, 'jbr', 'Contents', 'Home');
 const SDK_HOME = process.env.DEVECO_SDK_HOME ?? path.join(DEVECO_HOME, 'sdk');
 const HVIGORW = process.env.HVIGORW ?? path.join(DEVECO_HOME, 'tools', 'hvigor', 'bin', 'hvigorw');
+const JAVA_BIN = path.join(JAVA_HOME, 'bin', 'java');
+// DEVECO_SDK_HOME is the sdk root (that is what hvigor wants), while the sign tool
+// lives one level deeper, under the selected SDK version directory.
+const SIGN_TOOL_CANDIDATES = [
+  path.join(SDK_HOME, 'default', 'openharmony', 'toolchains', 'lib', 'hap-sign-tool.jar'),
+  path.join(SDK_HOME, 'openharmony', 'toolchains', 'lib', 'hap-sign-tool.jar'),
+];
+const SIGN_TOOL = SIGN_TOOL_CANDIDATES.find((candidate) => existsSync(candidate)) ?? SIGN_TOOL_CANDIDATES[0];
 
 const failures = [];
 let checks = 0;
@@ -160,7 +178,10 @@ function zipEntryText(archive, entry) {
 console.log('accept: phase B — corpus -> package -> build -> verify');
 console.log(`  root        ${ROOT}`);
 console.log(`  hap build   ${DO_BUILD ? path.relative(ROOT, HVIGORW) : 'skipped (--no-build)'}`);
-if (REQUIRE_ALL) console.log('  require-all every catalog book must be fetched');
+if (DO_BUILD) {
+  console.log(`  hap artifact ${path.basename(HAP)}${HAP_IS_SIGNED ? ' (signed)' : ' (UNSIGNED — installable on the emulator only)'}`);
+}
+if (REQUIRE_ALL) console.log('  require-all every catalog book must be fetched and the artifact signed');
 
 // --------------------------------------------------------------- producers
 
@@ -299,6 +320,31 @@ if (DO_BUILD) {
     return `${mib(statSync(HAP).size)} — ${path.relative(ROOT, HAP)}`;
   });
 
+  if (HAP_IS_SIGNED) {
+    await check('the artifact passes hap-sign-tool verify-app', () => {
+      if (!existsSync(JAVA_BIN) || !existsSync(SIGN_TOOL)) {
+        return 'skipped: java or hap-sign-tool.jar not found';
+      }
+      const scratch = mkdtempSync(path.join(tmpdir(), 'wordsfunny-verify-'));
+      try {
+        const res = spawnSync(JAVA_BIN, [
+          '-jar', SIGN_TOOL, 'verify-app', '-inFile', HAP,
+          '-outCertChain', path.join(scratch, 'cert.cer'),
+          '-outProfile', path.join(scratch, 'profile.p7b'),
+        ], { encoding: 'utf8', maxBuffer: 32 * 1024 * 1024 });
+        // The tool prints failure but still exits 0, so match its text instead.
+        const out = `${res.stdout ?? ''}${res.stderr ?? ''}`;
+        expect(/verify-app success/.test(out), tail(out, 3));
+        return 'verify-app success';
+      } finally {
+        rmSync(scratch, { recursive: true, force: true });
+      }
+    });
+  } else {
+    console.log(`  note ${path.basename(HAP)} is unsigned — installable on the emulator, rejected by real devices (error 9568320)`);
+    if (REQUIRE_ALL) fail('--require-all: a signed artifact exists', 'only the unsigned HAP was produced');
+  }
+
   if (existsSync(HAP)) {
     const entries = zipEntries(HAP);
 
@@ -335,6 +381,8 @@ if (failures.length > 0) {
   process.exitCode = 1;
 } else if (report.skippedBooks.length > 0) {
   console.log('accept: PASS (partial corpus) — re-run after the crawl, with --require-all for the final gate');
+} else if (DO_BUILD && !HAP_IS_SIGNED) {
+  console.log('accept: PASS — full corpus embedded, but the artifact is UNSIGNED (emulator only)');
 } else {
-  console.log('accept: PASS — full corpus packaged and embedded in the HAP');
+  console.log('accept: PASS — full corpus packaged, embedded in the HAP and signed');
 }

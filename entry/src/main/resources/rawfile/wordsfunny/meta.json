@@ -1,9 +1,11 @@
 {
- "dataVersion": "2026-09-22.1-6c74d149",
+ "dataVersion": "2026-09-22.1-2b9c5459",
  "source": "https://wordsfunny.com",
- "generatedAt": "2026-09-22T07:06:59.894Z",
- "books": 55,
+ "generatedAt": "2026-09-22T08:10:08.321Z",
+ "books": 59,
  "bookSlugs": [
+  "BEC_2",
+  "BEC_3",
   "BeiShiGaoZhong_1",
   "BeiShiGaoZhong_10",
   "BeiShiGaoZhong_11",
@@ -16,6 +18,7 @@
   "BeiShiGaoZhong_8",
   "BeiShiGaoZhong_9",
   "CET4_1",
+  "CET4_3",
   "CET4luan_1",
   "CET6_1",
   "CET6_2",
@@ -25,6 +28,7 @@
   "ChuZhong_3",
   "ChuZhongluan_2",
   "GaoZhong_3",
+  "GMAT_3",
   "KaoYan_1",
   "KaoYanluan_1",
   "Level4_1",
@@ -60,10 +64,10 @@
   "WaiYanSheChuZhong_5",
   "WaiYanSheChuZhong_6"
  ],
- "words": 32777,
- "detailRows": 610105,
- "dbBytes": 69922816,
- "zipBytes": 25481628,
- "dbSha256": "6c74d14968b62940f201760a40b74c37a4278ff7de524f86556ef0a1acb93ba5",
+ "words": 44009,
+ "detailRows": 811554,
+ "dbBytes": 91365376,
+ "zipBytes": 33871616,
+ "dbSha256": "2b9c545910ba078db1713447b8bd51bd3c912122a34d74b15be7c5b6500c6b26",
  "dbEntry": "wordsfunny.db"
 }

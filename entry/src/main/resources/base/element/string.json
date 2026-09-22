@@ -1,0 +1,20 @@
+{
+  "string": [
+    {
+      "name": "module_desc",
+      "value": "WordsFunny 离线单词学习"
+    },
+    {
+      "name": "EntryAbility_desc",
+      "value": "WordsFunny 离线单词学习"
+    },
+    {
+      "name": "EntryAbility_label",
+      "value": "WordsFunny 单词"
+    },
+    {
+      "name": "network_permission_reason",
+      "value": "用于华为账号登录、学习进度云同步与可选的在线发音"
+    }
+  ]
+}

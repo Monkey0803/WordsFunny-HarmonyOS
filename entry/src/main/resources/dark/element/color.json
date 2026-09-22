@@ -1,0 +1,48 @@
+{
+  "color": [
+    {
+      "name": "start_window_background",
+      "value": "#000000"
+    },
+    {
+      "name": "page_background",
+      "value": "#0D0D0F"
+    },
+    {
+      "name": "surface_card",
+      "value": "#1A1A1C"
+    },
+    {
+      "name": "text_primary",
+      "value": "#E6FFFFFF"
+    },
+    {
+      "name": "text_secondary",
+      "value": "#99FFFFFF"
+    },
+    {
+      "name": "text_tertiary",
+      "value": "#66FFFFFF"
+    },
+    {
+      "name": "accent_primary",
+      "value": "#FF317AF7"
+    },
+    {
+      "name": "accent_soft",
+      "value": "#33317AF7"
+    },
+    {
+      "name": "divider_line",
+      "value": "#1AFFFFFF"
+    },
+    {
+      "name": "danger",
+      "value": "#FFF06A5A"
+    },
+    {
+      "name": "success",
+      "value": "#FF3FD98A"
+    }
+  ]
+}

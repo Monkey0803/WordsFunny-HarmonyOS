@@ -1,0 +1,30 @@
+{
+ "dataVersion": "2026-09-22.1",
+ "source": "https://wordsfunny.com",
+ "generatedAt": "2026-09-22T04:17:17.152Z",
+ "books": 16,
+ "bookSlugs": [
+  "BeiShiGaoZhong_1",
+  "BeiShiGaoZhong_10",
+  "BeiShiGaoZhong_2",
+  "BeiShiGaoZhong_3",
+  "BeiShiGaoZhong_6",
+  "BeiShiGaoZhong_9",
+  "PEPXiaoXue3_1",
+  "PEPXiaoXue3_2",
+  "PEPXiaoXue4_1",
+  "PEPXiaoXue4_2",
+  "PEPXiaoXue5_1",
+  "PEPXiaoXue5_2",
+  "PEPXiaoXue6_1",
+  "PEPXiaoXue6_2",
+  "WaiYanSheChuZhong_4",
+  "WaiYanSheChuZhong_6"
+ ],
+ "words": 2845,
+ "detailRows": 48423,
+ "dbBytes": 6008832,
+ "zipBytes": 2106496,
+ "dbSha256": "1cb8424d910aa727bd6e44bd326550c824a9fe33f645955b6462edb896786614",
+ "dbEntry": "wordsfunny.db"
+}

@@ -80,12 +80,25 @@ hdc shell aa start -a EntryAbility -b com.learnenglish.wordsfunny
 
 ## 词库生成
 
-见 [`tools/dataset/README.md`](tools/dataset/README.md)。完整语料约需 9–10 小时
-（公开 API 有约 22 req/s 的节流）；流程可断点续传：
+见 [`tools/dataset/README.md`](tools/dataset/README.md)。流程可断点续传：
 
 ```sh
 node tools/dataset/dataset.mjs details --order size
 node tools/dataset/dataset.mjs sqlite && node tools/dataset/dataset.mjs pack
+```
+
+> **实测吞吐**：全量 152,542 词，每词 5 次 RPC。2026-09-22 这轮 12:15 起跑，前段约
+> 4.4 词/秒，之后降到约 1.5 词/秒（服务端响应变慢，日志里几乎没有 429）。
+> 截至 14:06 完成 50/80 本、23,329 词，按 1.5 词/秒估算剩余约 23 小时。
+> 注意 `status` 的 `details done` 只统计已写出 `.jsonl.done` 的书，不含当前书的进度，
+> 所以它在一本书跑完前不会变化。
+
+只想补一部分词书时用 `--books`。剩余 30 本共 129,751 词，其中
+GRE / GMAT / TOEFL / IELTS / SAT / Level8 / BEC 这 16 本占约 8.5 万词，
+跳过它们可把剩余量压到约 4.4 万词（≈8 小时）：
+
+```sh
+node tools/dataset/dataset.mjs details --books KaoYan_2,KaoYan_3,CET4_2,CET6_2,GaoZhong_2
 ```
 
 ## 上线前必须完成的配置

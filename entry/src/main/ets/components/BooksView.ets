@@ -4,9 +4,11 @@ import { Constants } from '../common/Constants';
 import { ListDataSource } from '../common/ListDataSource';
 import { Logger } from '../common/Logger';
 import { WordsParams } from '../common/NavParams';
-import { BookItem } from '../model/Types';
+import { BookItem, PackEntry, PackState, PackStatus } from '../model/Types';
 import { BookRepository } from '../repository/BookRepository';
 import { ProgressRepository } from '../repository/ProgressRepository';
+import { PackDownloadService } from '../service/PackDownloadService';
+import { PackManifestService } from '../service/PackManifestService';
 
 @Component
 export struct BooksView {
@@ -28,11 +30,21 @@ export struct BooksView {
     this.reload();
   }
 
+  /** Guards against overlapping reloads writing older snapshots over newer ones. */
+  private reloadSeq: number = 0;
+
   private async reload(): Promise<void> {
+    // Fired on every revision bump, so reloads overlap: without this guard a slow
+    // pre-install reload can land after the post-install one and restore stale rows.
+    const seq: number = this.reloadSeq + 1;
+    this.reloadSeq = seq;
     try {
       const books: BookItem[] = await BookRepository.listBooks();
       const doneMap: Map<string, number> = await BookRepository.doneCountsByBook(this.ownerKey);
       const starred: string[] = await ProgressRepository.starredSlugs(this.ownerKey);
+      if (seq !== this.reloadSeq) {
+        return;
+      }
       this.books = books;
       this.doneMap = doneMap;
       this.starred = starred;
@@ -40,7 +52,9 @@ export struct BooksView {
     } catch (err) {
       Logger.error(Constants.TAG, `load books failed: ${err}`);
     } finally {
-      this.loading = false;
+      if (seq === this.reloadSeq) {
+        this.loading = false;
+      }
     }
   }
 
@@ -75,6 +89,64 @@ export struct BooksView {
     this.pathStack.pushPathByName('WordsPage', params, false);
   }
 
+  private toast(message: string): void {
+    this.getUIContext().getPromptAction().showToast({ message: message, duration: 2000 });
+  }
+
+  /**
+   * Tapping a book that is not installed drives its download instead of opening an
+   * empty word list: start, pause while it runs, or resume when it is paused.
+   */
+  private onRowTap(item: BookItem): void {
+    if (item.installed) {
+      this.openBook(item);
+      return;
+    }
+    const status: PackStatus = PackDownloadService.statusOf(item.slug);
+    if (status.state === PackState.DOWNLOADING) {
+      PackDownloadService.pause(item.slug);
+      return;
+    }
+    const entry: PackEntry | undefined = PackManifestService.find(item.slug);
+    if (entry === undefined || !entry.available || entry.packFile.length === 0) {
+      this.toast('该词书暂未提供下载');
+      return;
+    }
+    PackDownloadService.start(entry);
+  }
+
+  private isBusy(slug: string): boolean {
+    const state: PackState = PackDownloadService.statusOf(slug).state;
+    return state === PackState.DOWNLOADING || state === PackState.INSTALLING;
+  }
+
+  private progressValue(slug: string): number {
+    const status: PackStatus = PackDownloadService.statusOf(slug);
+    if (status.total <= 0) {
+      return 0;
+    }
+    return Math.floor((status.received * 100) / status.total);
+  }
+
+  private progressLabel(slug: string): string {
+    const status: PackStatus = PackDownloadService.statusOf(slug);
+    if (status.state === PackState.INSTALLING) {
+      return '导入中';
+    }
+    return `${this.progressValue(slug)}%`;
+  }
+
+  private downloadHint(slug: string, packBytes: number): string {
+    const status: PackStatus = PackDownloadService.statusOf(slug);
+    if (status.state === PackState.PAUSED) {
+      return `已暂停 ${this.progressValue(slug)}% · 点按继续`;
+    }
+    if (status.state === PackState.FAILED) {
+      return `${status.message} · 点按重试`;
+    }
+    return `点按下载 · ${(packBytes / 1048576).toFixed(1)} MB`;
+  }
+
   private cardMaterial(): uiMaterial.ImmersiveMaterial {
     return new uiMaterial.ImmersiveMaterial({
       style: uiMaterial.ImmersiveStyle.THIN,
@@ -101,13 +173,16 @@ export struct BooksView {
           .maxLines(2)
           .textOverflow({ overflow: TextOverflow.Ellipsis })
           .width('100%')
-        Text(`${this.doneMap.get(item.slug) ?? 0} / ${item.wordsCount} 已掌握`)
-          .fontSize(12)
-          .fontColor($r('app.color.text_secondary'))
+        if (item.installed) {
+          Text(`${this.doneMap.get(item.slug) ?? 0} / ${item.wordsCount} 已掌握`)
+            .fontSize(12)
+            .fontColor($r('app.color.text_secondary'))
+        } else {
+          this.downloadLine(item)
+        }
       }
       .layoutWeight(1)
       .alignItems(HorizontalAlign.Start)
-
       Text(this.isStarred(item.slug) ? '★' : '☆')
         .fontSize(22)
         .fontColor(this.isStarred(item.slug) ? $r('app.color.accent_primary') : $r('app.color.text_tertiary'))
@@ -124,8 +199,38 @@ export struct BooksView {
     .backgroundColor($r('app.color.surface_card'))
     .systemMaterial(this.cardMaterial())
     .onClick(() => {
-      this.openBook(item);
+      this.onRowTap(item);
     })
+  }
+
+  /**
+   * Subtitle for a book that is not in the store yet: its download state, or a
+   * progress bar while it runs. @Builder bodies cannot declare locals, so every
+   * value here comes from a method.
+   */
+  @Builder
+  downloadLine(item: BookItem) {
+    if (!item.available) {
+      Text('暂未提供下载')
+        .fontSize(12)
+        .fontColor($r('app.color.text_tertiary'))
+    } else if (this.isBusy(item.slug)) {
+      Row({ space: 8 }) {
+        Progress({ value: this.progressValue(item.slug), total: 100, type: ProgressType.Linear })
+          .layoutWeight(1)
+        Text(this.progressLabel(item.slug))
+          .fontSize(11)
+          .fontColor($r('app.color.accent_primary'))
+      }
+      .width('100%')
+    } else {
+      Text(this.downloadHint(item.slug, item.packBytes))
+        .fontSize(12)
+        .fontColor($r('app.color.accent_primary'))
+        .maxLines(2)
+        .textOverflow({ overflow: TextOverflow.Ellipsis })
+        .width('100%')
+    }
   }
 
   build() {

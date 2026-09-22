@@ -477,7 +477,12 @@ function isCore(slug) {
 }
 
 const PACKS_DIR = path.join(WORK, 'packs');
-const CORE_DB = path.join(WORK, 'core.db');
+/**
+ * The bundled core database. It keeps the name `wordsfunny.db` inside its own
+ * directory because `pack` zips it with `-j`, which stores the source basename as the
+ * archive entry — and the app extracts that entry by name.
+ */
+const CORE_DB = path.join(WORK, 'core', 'wordsfunny.db');
 const CORE_REPORT = path.join(WORK, 'core-report.json');
 /** Where the app fetches packs from; override with --base-url when publishing. */
 const PACK_BASE_URL_DEFAULT = 'https://REPLACE_WITH_YOUR_HOST/wordsfunny/packs';
@@ -488,6 +493,7 @@ async function cmdSqlite(args = {}) {
   const coreOnly = args.flags?.has('--core') ?? false;
   const dbPath = coreOnly ? CORE_DB : path.join(WORK, 'wordsfunny.db');
   const reportPath = coreOnly ? CORE_REPORT : path.join(WORK, 'build-report.json');
+  ensureDir(path.dirname(dbPath));
   rmSync(dbPath, { force: true });
 
   const db = new DatabaseSync(dbPath);

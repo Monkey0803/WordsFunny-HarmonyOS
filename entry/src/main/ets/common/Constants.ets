@@ -7,6 +7,17 @@ export class Constants {
   static readonly RAW_META: string = 'wordsfunny/meta.json';
   static readonly RAW_COVER_DIR: string = 'wordsfunny/covers';
 
+  // ---- downloadable packs ----
+  static readonly RAW_PACKS: string = 'wordsfunny/packs.json';
+  /** Directory under cacheDir holding <slug>.zip and its .part while downloading. */
+  static readonly PACK_CACHE_DIR: string = 'packs';
+  /**
+   * Bytes per ranged request. The http API delivers a whole response body at once
+   * (there is no chunk event), so a pack is fetched as a sequence of ranged reads:
+   * that keeps memory bounded and gives pause/resume a natural boundary.
+   */
+  static readonly PACK_CHUNK_BYTES: number = 1024 * 1024;
+
   // ---- relational store ----
   static readonly DB_NAME: string = 'wordsfunny.db';
   static readonly DB_CUSTOM_DIR: string = 'wordsfunny';

@@ -6,6 +6,7 @@ import { util } from '@kit.ArkTS';
 import { Constants } from '../common/Constants';
 import { Logger } from '../common/Logger';
 import { LocalSchema } from './LocalSchema';
+import { PackSchema } from './PackSchema';
 import { PreferencesService } from '../service/PreferencesService';
 
 /** Shape of rawfile/wordsfunny/meta.json produced by tools/dataset. */
@@ -14,6 +15,7 @@ export interface ImportMeta {
   source: string;
   generatedAt: string;
   books: number;
+  bookSlugs: string[];
   words: number;
   detailRows: number;
   dbBytes: number;
@@ -115,11 +117,27 @@ export class DatabaseManager {
     }
   }
 
-  /** Verifies the opened store really carries the corpus; fails loudly if not. */
+  /**
+   * Verifies the opened store really carries the bundled corpus; fails loudly if not.
+   *
+   * The count is scoped to the bundled books rather than `COUNT(*) FROM Word`, because
+   * downloaded packs add their own rows to the same table — comparing the whole table
+   * against the core total would fail the boot as soon as one book had been downloaded.
+   */
   private static async assertCorpus(store: relationalStore.RdbStore, meta: ImportMeta): Promise<void> {
+    const slugs: string[] = meta.bookSlugs ?? [];
+    let sql: string = 'SELECT COUNT(*) AS n FROM Word';
+    const args: relationalStore.ValueType[] = [];
+    if (slugs.length > 0) {
+      const placeholders: string[] = slugs.map((slug: string) => '?');
+      sql = `SELECT COUNT(*) AS n FROM Word WHERE bookSlug IN (${placeholders.join(',')})`;
+      for (const slug of slugs) {
+        args.push(slug);
+      }
+    }
     let count: number = 0;
     try {
-      const resultSet: relationalStore.ResultSet = await store.querySql('SELECT COUNT(*) AS n FROM Word');
+      const resultSet: relationalStore.ResultSet = await store.querySql(sql, args);
       try {
         if (resultSet.goToFirstRow()) {
           count = resultSet.getLong(resultSet.getColumnIndex('n'));
@@ -131,12 +149,14 @@ export class DatabaseManager {
       throw new Error(`词库校验失败：无法查询 Word 表（${DatabaseManager.describe(err as BusinessError)}）`);
     }
     if (count !== meta.words) {
-      throw new Error(`词库校验失败：本地 ${count} 个单词，期望 ${meta.words} 个。请清除应用数据后重试。`);
+      throw new Error(
+        `词库校验失败：内置 ${slugs.length} 本词书共 ${count} 个单词，期望 ${meta.words} 个。请清除应用数据后重试。`,
+      );
     }
   }
 
   private static async ensureLocalTables(store: relationalStore.RdbStore): Promise<void> {
-    for (const ddl of LocalSchema.DDL) {
+    for (const ddl of LocalSchema.DDL.concat(PackSchema.DDL)) {
       try {
         await store.executeSql(ddl);
       } catch (err) {

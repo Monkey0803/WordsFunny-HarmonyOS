@@ -1,12 +1,56 @@
 import { relationalStore } from '@kit.ArkData';
 import { DatabaseManager } from '../db/DatabaseManager';
 import { Rows } from '../db/Rows';
-import { BookItem, BookProgress } from '../model/Types';
+import { BookItem, BookProgress, PackEntry } from '../model/Types';
+import { PackManifestService } from '../service/PackManifestService';
 
 const BOOK_COLUMNS: string = 'id, slug, name, coverLocal, wordsCount';
 
 export class BookRepository {
+  /**
+   * The full book list, from the shipped manifest when it is available.
+   *
+   * The bundled database only holds the core books, so the list has to come from the
+   * manifest and be annotated with what the store actually contains. Falls back to the
+   * Book table when no manifest shipped (a build without `dataset.mjs packs`).
+   */
   static async listBooks(): Promise<BookItem[]> {
+    const entries: PackEntry[] = PackManifestService.all();
+    if (entries.length === 0) {
+      return BookRepository.booksInStore();
+    }
+    const installed: Set<string> = await BookRepository.installedSlugs();
+    const books: BookItem[] = [];
+    for (const entry of entries) {
+      books.push({
+        id: entry.id,
+        slug: entry.slug,
+        name: entry.name,
+        coverLocal: entry.coverLocal,
+        wordsCount: entry.wordsCount,
+        installed: entry.bundled || installed.has(entry.slug),
+        available: entry.available,
+        packBytes: entry.packBytes,
+      });
+    }
+    return books;
+  }
+
+  private static async installedSlugs(): Promise<Set<string>> {
+    const store: relationalStore.RdbStore = DatabaseManager.getStore();
+    const resultSet: relationalStore.ResultSet = await store.querySql('SELECT slug FROM Book');
+    const slugs: Set<string> = new Set<string>();
+    try {
+      while (resultSet.goToNextRow()) {
+        slugs.add(resultSet.getString(resultSet.getColumnIndex('slug')));
+      }
+    } finally {
+      resultSet.close();
+    }
+    return slugs;
+  }
+
+  private static async booksInStore(): Promise<BookItem[]> {
     const store: relationalStore.RdbStore = DatabaseManager.getStore();
     const sql: string = `SELECT ${BOOK_COLUMNS} FROM Book ORDER BY id ASC`;
     const resultSet: relationalStore.ResultSet = await store.querySql(sql);
@@ -34,7 +78,25 @@ export class BookRepository {
     } finally {
       resultSet.close();
     }
-    return book;
+    if (book !== undefined) {
+      return book;
+    }
+    // Not downloaded yet: the manifest still knows the book's name and size.
+    const entry: PackEntry | undefined = PackManifestService.find(bookSlug);
+    if (entry === undefined) {
+      return undefined;
+    }
+    const placeholder: BookItem = {
+      id: entry.id,
+      slug: entry.slug,
+      name: entry.name,
+      coverLocal: entry.coverLocal,
+      wordsCount: entry.wordsCount,
+      installed: false,
+      available: entry.available,
+      packBytes: entry.packBytes,
+    };
+    return placeholder;
   }
 
   /** Mastered-word count per book for one owner, in a single query. */

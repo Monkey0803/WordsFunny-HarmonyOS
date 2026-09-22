@@ -87,6 +87,20 @@ node tools/dataset/dataset.mjs details --order size
 node tools/dataset/dataset.mjs sqlite && node tools/dataset/dataset.mjs pack
 ```
 
+**出包与验收固定为一条命令**（`sqlite` → `pack` → `schema-check` → `assembleHap` → 产物校验）：
+
+```sh
+node tools/dataset/accept.mjs                 # 全流程；--no-build 跳过 HAP 编译
+node tools/dataset/accept.mjs --require-all   # 最终门禁：有词书未抓完即失败（退出码 1）
+node tools/dataset/accept.mjs --keep-going    # 一步失败也跑完，最后汇总所有失败项
+```
+
+它不只跑流程，还会**校验产物**：`meta.json` 与 `build-report.json` 的书数/词数/详情行数、
+跳过清单是否等于未抓取的书、DB 的字节数与 SHA-256、zip 内 DB 与磁盘 DB 是否逐字节一致，
+以及 HAP 里是否真的打进了新语料（`meta.json` 逐字节、DB zip 按 SHA-256、`app-schema.json` 存在）。
+DevEco 路径取自 `$DEVECO_HOME`（默认 `/Applications/DevEco-Studio.app/Contents`），
+无 DevEco 时用 `--no-build`。
+
 > **实测吞吐**：全量 152,542 词，每词 5 次 RPC。2026-09-22 这轮 12:15 起跑，速率在
 > **1.5–4.4 词/秒之间波动**，取决于服务端响应快慢（日志里几乎没有 429，不是客户端被限流）。
 > 同一天测得：14:01–14:03 为 1.54 词/秒，14:05–14:26 均值 3.04，14:26–14:29 回到 4.33。

@@ -26,7 +26,26 @@ node tools/dataset/dataset.mjs verify                  # compare DB against the 
 node tools/dataset/dataset.mjs status                  # progress summary
 
 node tools/dataset/schema-check.mjs                    # exercise the app's exact SQL
+
+node tools/dataset/accept.mjs                          # ONE COMMAND: sqlite -> pack -> schema-check -> HAP -> verify
 ```
+
+`accept.mjs` is the phase-B gate: it runs the whole chain and then checks the
+artifacts instead of trusting them — `meta.json` against `build-report.json`, the
+database hash on disk, the database inside `wordsfunny.db.zip`, and the corpus
+actually embedded in the built HAP (`meta.json` byte-for-byte, the DB zip by
+SHA-256, plus `app-schema.json`). Exit code is 1 when any step or check fails.
+
+```sh
+node tools/dataset/accept.mjs --no-build      # corpus + packaging + schema only
+node tools/dataset/accept.mjs --keep-going    # finish every step, then report all failures
+node tools/dataset/accept.mjs --require-all   # final gate: fail unless all 80 books are fetched
+```
+
+DevEco Studio is looked up at `$DEVECO_HOME` (default
+`/Applications/DevEco-Studio.app/Contents`); `$DEVECO_JAVA` / `$DEVECO_SDK_HOME` /
+`$HVIGORW` override the individual pieces. Without DevEco, use `--no-build`, which
+still produces and verifies the corpus and the rawfile assets.
 
 `schema-check.mjs` replays the SQL that `entry/src/main/ets/repository/*.ets`
 issues (list tabs, search, detail lookups, progress joins, app-owned local DDL,

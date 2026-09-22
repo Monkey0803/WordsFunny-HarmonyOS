@@ -1,4 +1,5 @@
 import { common } from '@kit.AbilityKit';
+import { BusinessError } from '@kit.BasicServicesKit';
 import { fileIo, ReadOptions } from '@kit.CoreFileKit';
 import { http } from '@kit.NetworkKit';
 import { media } from '@kit.MediaKit';
@@ -76,7 +77,10 @@ export class AudioService {
       Logger.info(Constants.TAG, `offline TTS ready (person=${persona})`);
       return true;
     } catch (err) {
-      Logger.warn(Constants.TAG, `offline TTS unavailable: ${err}`);
+      // A BusinessError interpolates as "[object Object]", which says nothing about
+      // why the engine is unavailable; log its code and message instead.
+      const failure = err as BusinessError;
+      Logger.warn(Constants.TAG, `offline TTS unavailable: code=${failure.code} message=${failure.message}`);
       return false;
     }
   }
@@ -98,7 +102,8 @@ export class AudioService {
           return true;
         }
       } catch (err) {
-        Logger.warn(Constants.TAG, `TTS speak failed: ${err}`);
+        const failure = err as BusinessError;
+        Logger.warn(Constants.TAG, `TTS speak failed: code=${failure.code} message=${failure.message}`);
       }
     }
     if (!PreferencesService.getBoolean(Constants.KEY_ONLINE_AUDIO, false)) {
@@ -208,7 +213,8 @@ export class AudioService {
       await AudioService.playFile(destPath);
       return true;
     } catch (err) {
-      Logger.warn(Constants.TAG, `online pronunciation failed: ${err}`);
+      const failure = err as BusinessError;
+      Logger.warn(Constants.TAG, `online pronunciation failed: code=${failure.code} message=${failure.message}`);
       return false;
     }
   }

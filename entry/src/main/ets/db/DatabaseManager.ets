@@ -1,7 +1,7 @@
 import { preferences, relationalStore } from '@kit.ArkData';
 import { common } from '@kit.AbilityKit';
 import { fileIo, ReadOptions, statfs, WriteOptions } from '@kit.CoreFileKit';
-import { zlib } from '@kit.BasicServicesKit';
+import { BusinessError, zlib } from '@kit.BasicServicesKit';
 import { util } from '@kit.ArkTS';
 import { Constants } from '../common/Constants';
 import { Logger } from '../common/Logger';
@@ -48,6 +48,11 @@ export type ImportProgress = (stage: ImportStage, percent: number, message: stri
 export class DatabaseManager {
   private static store: relationalStore.RdbStore | undefined = undefined;
 
+  /** A BusinessError prints as "[object Object]"; its code is the actionable part. */
+  private static describe(err: BusinessError): string {
+    return err.code === undefined ? err.message : `code=${err.code} message=${err.message}`;
+  }
+
   static getStore(): relationalStore.RdbStore {
     const store = DatabaseManager.store;
     if (store === undefined) {
@@ -90,7 +95,7 @@ export class DatabaseManager {
       securityLevel: relationalStore.SecurityLevel.S1,
       customDir: Constants.DB_CUSTOM_DIR,
     };
-    const store: relationalStore.RdbStore = await relationalStore.getRdbStore(context, config);
+    const store: relationalStore.RdbStore = await DatabaseManager.openStore(context, config);
     DatabaseManager.store = store;
     await DatabaseManager.ensureLocalTables(store);
     await DatabaseManager.assertCorpus(store, meta);
@@ -98,16 +103,32 @@ export class DatabaseManager {
     Logger.info(Constants.TAG, 'corpus ready');
   }
 
+  /** Opens the corpus store, naming the step when it fails. */
+  private static async openStore(
+    context: common.UIAbilityContext,
+    config: relationalStore.StoreConfig,
+  ): Promise<relationalStore.RdbStore> {
+    try {
+      return await relationalStore.getRdbStore(context, config);
+    } catch (err) {
+      throw new Error(`打开词库失败：${DatabaseManager.describe(err as BusinessError)}`);
+    }
+  }
+
   /** Verifies the opened store really carries the corpus; fails loudly if not. */
   private static async assertCorpus(store: relationalStore.RdbStore, meta: ImportMeta): Promise<void> {
-    const resultSet: relationalStore.ResultSet = await store.querySql('SELECT COUNT(*) AS n FROM Word');
     let count: number = 0;
     try {
-      if (resultSet.goToFirstRow()) {
-        count = resultSet.getLong(resultSet.getColumnIndex('n'));
+      const resultSet: relationalStore.ResultSet = await store.querySql('SELECT COUNT(*) AS n FROM Word');
+      try {
+        if (resultSet.goToFirstRow()) {
+          count = resultSet.getLong(resultSet.getColumnIndex('n'));
+        }
+      } finally {
+        resultSet.close();
       }
-    } finally {
-      resultSet.close();
+    } catch (err) {
+      throw new Error(`词库校验失败：无法查询 Word 表（${DatabaseManager.describe(err as BusinessError)}）`);
     }
     if (count !== meta.words) {
       throw new Error(`词库校验失败：本地 ${count} 个单词，期望 ${meta.words} 个。请清除应用数据后重试。`);
@@ -116,7 +137,11 @@ export class DatabaseManager {
 
   private static async ensureLocalTables(store: relationalStore.RdbStore): Promise<void> {
     for (const ddl of LocalSchema.DDL) {
-      await store.executeSql(ddl);
+      try {
+        await store.executeSql(ddl);
+      } catch (err) {
+        throw new Error(`创建本地表失败：${DatabaseManager.describe(err as BusinessError)}`);
+      }
     }
   }
 
@@ -129,7 +154,12 @@ export class DatabaseManager {
   ): Promise<void> {
     DatabaseManager.report(onProgress, ImportStage.CHECKING, 0, '检查存储空间');
     const required: number = meta.dbBytes + meta.zipBytes + 32 * 1024 * 1024;
-    const free: number = statfs.getFreeSizeSync(context.databaseDir);
+    let free: number = 0;
+    try {
+      free = statfs.getFreeSizeSync(context.databaseDir);
+    } catch (err) {
+      throw new Error(`读取可用空间失败：${DatabaseManager.describe(err as BusinessError)}`);
+    }
     if (free < required) {
       const needMb: number = Math.ceil(required / 1048576);
       const freeMb: number = Math.floor(free / 1048576);
@@ -137,7 +167,11 @@ export class DatabaseManager {
     }
 
     if (!DatabaseManager.exists(dbDir)) {
-      fileIo.mkdirSync(dbDir, true);
+      try {
+        fileIo.mkdirSync(dbDir, true);
+      } catch (err) {
+        throw new Error(`创建词库目录失败：${DatabaseManager.describe(err as BusinessError)}`);
+      }
     }
     // Drop stale artefacts so a failed earlier attempt cannot be picked up.
     DatabaseManager.safeUnlink(dbPath);
@@ -150,13 +184,22 @@ export class DatabaseManager {
     });
 
     DatabaseManager.report(onProgress, ImportStage.EXTRACTING, 80, '解压词库');
-    await zlib.decompressFile(zipPath, dbDir);
+    try {
+      await zlib.decompressFile(zipPath, dbDir);
+    } catch (err) {
+      throw new Error(`解压词库失败：${DatabaseManager.describe(err as BusinessError)}`);
+    }
     DatabaseManager.safeUnlink(zipPath);
 
-    const stat = fileIo.statSync(dbPath);
-    if (stat.size !== meta.dbBytes) {
+    let size: number = 0;
+    try {
+      size = fileIo.statSync(dbPath).size;
+    } catch (err) {
+      throw new Error(`读取解压结果失败：${DatabaseManager.describe(err as BusinessError)}`);
+    }
+    if (size !== meta.dbBytes) {
       DatabaseManager.safeUnlink(dbPath);
-      throw new Error(`词库解压校验失败：得到 ${stat.size} 字节，期望 ${meta.dbBytes} 字节`);
+      throw new Error(`词库解压校验失败：得到 ${size} 字节，期望 ${meta.dbBytes} 字节`);
     }
   }
 
@@ -167,42 +210,68 @@ export class DatabaseManager {
     destPath: string,
     onRatio?: (ratio: number) => void,
   ): Promise<void> {
-    const raw = await context.resourceManager.getRawFd(rawPath);
-    const dest = fileIo.openSync(
-      destPath,
-      fileIo.OpenMode.READ_WRITE | fileIo.OpenMode.CREATE | fileIo.OpenMode.TRUNC,
-    );
+    // Keep only primitives out of the RawFileDescriptor so this stays typed without
+    // pulling in the resourceManager namespace.
+    let rawFd: number = -1;
+    let rawLength: number = 0;
+    let rawOffset: number = 0;
+    try {
+      const raw = await context.resourceManager.getRawFd(rawPath);
+      rawFd = raw.fd;
+      rawLength = raw.length;
+      rawOffset = raw.offset;
+    } catch (err) {
+      throw new Error(`读取内置词库资源失败：${DatabaseManager.describe(err as BusinessError)}`);
+    }
+
     const chunkSize: number = 1024 * 1024;
     const buffer: ArrayBuffer = new ArrayBuffer(chunkSize);
+    let destFd: number = -1;
     let position: number = 0;
     try {
-      while (position < raw.length) {
-        const want: number = Math.min(chunkSize, raw.length - position);
-        const readOptions: ReadOptions = { offset: raw.offset + position, length: want };
-        const readLength: number = fileIo.readSync(raw.fd, buffer, readOptions);
+      destFd = fileIo.openSync(
+        destPath,
+        fileIo.OpenMode.READ_WRITE | fileIo.OpenMode.CREATE | fileIo.OpenMode.TRUNC,
+      ).fd;
+      while (position < rawLength) {
+        const want: number = Math.min(chunkSize, rawLength - position);
+        const readOptions: ReadOptions = { offset: rawOffset + position, length: want };
+        const readLength: number = fileIo.readSync(rawFd, buffer, readOptions);
         if (readLength <= 0) {
           break;
         }
         const writeOptions: WriteOptions = { length: readLength };
-        fileIo.writeSync(dest.fd, buffer, writeOptions);
+        fileIo.writeSync(destFd, buffer, writeOptions);
         position += readLength;
         if (onRatio !== undefined) {
-          onRatio(position / raw.length);
+          onRatio(position / rawLength);
         }
       }
+    } catch (err) {
+      throw new Error(`释放词库安装包失败：${DatabaseManager.describe(err as BusinessError)}`);
     } finally {
-      fileIo.closeSync(dest);
+      if (destFd >= 0) {
+        try {
+          fileIo.closeSync(destFd);
+        } catch (err) {
+          Logger.warn(Constants.TAG, `close cache file failed: ${DatabaseManager.describe(err as BusinessError)}`);
+        }
+      }
     }
-    if (position !== raw.length) {
-      throw new Error(`rawfile 复制不完整：${position} / ${raw.length}`);
+    if (position !== rawLength) {
+      throw new Error(`rawfile 复制不完整：${position} / ${rawLength}`);
     }
   }
 
   private static loadMeta(context: common.UIAbilityContext): ImportMeta {
-    const bytes: Uint8Array = context.resourceManager.getRawFileContentSync(Constants.RAW_META);
-    const text: string = util.TextDecoder.create('utf-8').decodeToString(bytes);
-    const meta = JSON.parse(text) as ImportMeta;
-    return meta;
+    try {
+      const bytes: Uint8Array = context.resourceManager.getRawFileContentSync(Constants.RAW_META);
+      const text: string = util.TextDecoder.create('utf-8').decodeToString(bytes);
+      const meta = JSON.parse(text) as ImportMeta;
+      return meta;
+    } catch (err) {
+      throw new Error(`读取词库元信息失败：${DatabaseManager.describe(err as BusinessError)}`);
+    }
   }
 
   private static exists(path: string): boolean {
@@ -241,7 +310,11 @@ export class DatabaseManager {
     if (store !== undefined) {
       // Close before deleting: otherwise the store keeps writing to the unlinked
       // file and the deletion can appear to have no effect.
-      await store.close();
+      try {
+        await store.close();
+      } catch (err) {
+        Logger.warn(Constants.TAG, `closing the store failed: ${DatabaseManager.describe(err as BusinessError)}`);
+      }
     }
     const dbPath: string = DatabaseManager.databasePathOf(context);
     DatabaseManager.safeUnlink(`${dbPath}-wal`);

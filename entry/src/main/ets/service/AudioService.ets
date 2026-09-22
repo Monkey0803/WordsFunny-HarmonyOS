@@ -132,10 +132,16 @@ export class AudioService {
     return `${context.cacheDir}/audio/${safe}_${accent === AccentType.UK ? 'uk' : 'us'}.mp3`;
   }
 
+  /** A BusinessError prints as "[object Object]"; its code is the actionable part. */
+  private static describe(err: BusinessError): string {
+    return err.code === undefined ? err.message : `code=${err.code} message=${err.message}`;
+  }
+
   private static async download(word: string, accent: AccentType, destPath: string): Promise<void> {
     const type: number = accent === AccentType.UK ? 1 : 0;
     const url: string = `${Constants.AUDIO_DICT_BASE}?type=${type}&audio=${encodeURIComponent(word.toLowerCase())}`;
     const client = http.createHttp();
+    let fd: number = -1;
     try {
       const response = await client.request(url, {
         method: http.RequestMethod.GET,
@@ -147,24 +153,54 @@ export class AudioService {
         throw new Error(`audio HTTP ${response.responseCode}`);
       }
       const buffer: ArrayBuffer = response.result as ArrayBuffer;
-      const file = fileIo.openSync(
+      fd = fileIo.openSync(
         destPath,
         fileIo.OpenMode.READ_WRITE | fileIo.OpenMode.CREATE | fileIo.OpenMode.TRUNC,
-      );
-      try {
-        fileIo.writeSync(file.fd, buffer);
-      } finally {
-        fileIo.closeSync(file);
-      }
+      ).fd;
+      fileIo.writeSync(fd, buffer);
+    } catch (err) {
+      // A bare try/finally is not "handling": the exception still escapes, so the
+      // failure needs a catch that says which step went wrong.
+      throw new Error(`下载发音失败：${AudioService.describe(err as BusinessError)}`);
     } finally {
+      if (fd >= 0) {
+        try {
+          fileIo.closeSync(fd);
+        } catch (err) {
+          Logger.warn(Constants.TAG, `close audio cache failed: ${AudioService.describe(err as BusinessError)}`);
+        }
+      }
       client.destroy();
     }
   }
 
+  /** Creates the player; closes the cache fd if that fails so it cannot leak. */
+  private static async openPlayer(fd: number): Promise<media.AVPlayer> {
+    try {
+      return await media.createAVPlayer();
+    } catch (err) {
+      try {
+        fileIo.closeSync(fd);
+      } catch (closeErr) {
+        // ignore: the fd is already unusable
+      }
+      throw new Error(`创建播放器失败：${AudioService.describe(err as BusinessError)}`);
+    }
+  }
+
   private static async playFile(path: string): Promise<void> {
-    const stat = fileIo.statSync(path);
-    const file = fileIo.openSync(path, fileIo.OpenMode.READ_ONLY);
-    const player: media.AVPlayer = await media.createAVPlayer();
+    // Only primitives survive the try, because the descriptor and the release path
+    // both need them after it.
+    let size: number = 0;
+    let fd: number = -1;
+    try {
+      size = fileIo.statSync(path).size;
+      fd = fileIo.openSync(path, fileIo.OpenMode.READ_ONLY).fd;
+    } catch (err) {
+      throw new Error(`打开发音缓存失败：${AudioService.describe(err as BusinessError)}`);
+    }
+
+    const player: media.AVPlayer = await AudioService.openPlayer(fd);
     let released: boolean = false;
     const releaseOnce = (): void => {
       if (released) {
@@ -177,7 +213,7 @@ export class AudioService {
         // ignore
       }
       try {
-        fileIo.closeSync(file);
+        fileIo.closeSync(fd);
       } catch (err) {
         // ignore
       }
@@ -193,7 +229,7 @@ export class AudioService {
         releaseOnce();
       }
     });
-    const descriptor: media.AVFileDescriptor = { fd: file.fd, offset: 0, length: stat.size };
+    const descriptor: media.AVFileDescriptor = { fd: fd, offset: 0, length: size };
     player.fdSrc = descriptor;
   }
 

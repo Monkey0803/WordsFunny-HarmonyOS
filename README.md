@@ -87,18 +87,20 @@ node tools/dataset/dataset.mjs details --order size
 node tools/dataset/dataset.mjs sqlite && node tools/dataset/dataset.mjs pack
 ```
 
-> **实测吞吐**：全量 152,542 词，每词 5 次 RPC。2026-09-22 这轮 12:15 起跑，前段约
-> 4.4 词/秒，之后降到约 1.5 词/秒（服务端响应变慢，日志里几乎没有 429）。
-> 截至 14:06 完成 50/80 本、23,329 词，按 1.5 词/秒估算剩余约 23 小时。
-> 注意 `status` 的 `details done` 只统计已写出 `.jsonl.done` 的书，不含当前书的进度，
-> 所以它在一本书跑完前不会变化。
+> **实测吞吐**：全量 152,542 词，每词 5 次 RPC。2026-09-22 这轮 12:15 起跑，速率在
+> **1.5–4.4 词/秒之间波动**，取决于服务端响应快慢（日志里几乎没有 429，不是客户端被限流）。
+> 同一天测得：14:01–14:03 为 1.54 词/秒，14:05–14:26 均值 3.04，14:26–14:29 回到 4.33。
+> 所以全量剩余时间只能给区间——按 4.3 词/秒约 8 小时，按 3.0 约 11 小时，赶上慢窗口更久。
+> 估速率请直接数行 `cat tools/dataset/work/details/*.jsonl | wc -l`；
+> `status` 的 `details done` **只统计已写出 `.jsonl.done` 的书**，不含当前书进度，
+> 一本书跑完前它不会变化，不能用它估 ETA。
 
-只想补一部分词书时用 `--books`。剩余 30 本共 129,751 词，其中
-GRE / GMAT / TOEFL / IELTS / SAT / Level8 / BEC 这 16 本占约 8.5 万词，
-跳过它们可把剩余量压到约 4.4 万词（≈8 小时）：
+只想补一部分词书时用 `--books`。剩余 30 本共 12.9 万词，其中
+GRE / GMAT / TOEFL / IELTS / SAT / Level8 / BEC 这 16 本占约 8.6 万词，
+跳过它们可把剩余量压到约 4.2 万词（按 4.3 词/秒约 3 小时）：
 
 ```sh
-node tools/dataset/dataset.mjs details --books KaoYan_2,KaoYan_3,CET4_2,CET6_2,GaoZhong_2
+node tools/dataset/dataset.mjs details --books GaoZhong_2,GaoZhongluan_2,ChuZhong_3,CET4luan_2,GaoZhong_3,KaoYan_3,CET4_3,CET6_2,Level4luan_2,CET6_3,Level4_2,CET4_2,KaoYan_2
 ```
 
 ## 上线前必须完成的配置

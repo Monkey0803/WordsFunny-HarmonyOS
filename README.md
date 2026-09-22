@@ -1,10 +1,35 @@
 # WordsFunny 单词 · HarmonyOS
 
+[English](README.en.md) | 简体中文
+
 `remix-words-funny` 的鸿蒙原生离线实现。基于 **HarmonyOS NEXT（API 26，Stage 模型，ArkTS）**，
 以「离线优先」为核心：词库随安装包内置，无网可用；**本版本不含账号与云同步**，学习数据只保存在本机。
 
-- 上游 Web 项目：`SteveSuv/remix-words-funny`（MIT）
-- 词库数据上游：`RealKai42/qwerty-learner`（MIT）
+![platform](https://img.shields.io/badge/platform-HarmonyOS%20NEXT%20(API%2026)-blue)
+![lang](https://img.shields.io/badge/ArkTS-Stage%20Model-orange)
+![license](https://img.shields.io/badge/license-MIT-green)
+
+> **上游许可已核实，与一般说法不同**：本项目代码为 MIT，但
+> `RealKai42/qwerty-learner` 实际是 **GPL-3.0**（不是 MIT），词典数据实际来自
+> `kajweb/dict`（**无许可**），`SteveSuv/remix-words-funny` 只在 `package.json` 里声明 MIT、
+> 仓库内没有 LICENSE 文件。详见 [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md)。
+> **本仓库不含词典数据**（DB 与爬取中间产物均不入库）。
+
+## ⚠️ 克隆后第一次运行
+
+仓库**不含** `wordsfunny.db.zip`（体积大且是生成物），所以直接构建出来的应用会在启动时
+因缺少词库而失败。先跑一次语料流程：
+
+```sh
+node tools/dataset/dataset.mjs catalog       # 拉取书单（80 本）
+node tools/dataset/dataset.mjs words         # 逐本拉词表
+node tools/dataset/dataset.mjs details       # 逐词拉释义（最慢，可断点续传）
+node tools/dataset/dataset.mjs covers        # 封面
+node tools/dataset/dataset.mjs sqlite && node tools/dataset/dataset.mjs pack
+```
+
+只想要一部分词书时用 `--books <slug,...>`；全量抓取按实测吞吐需要数小时，
+详见 [词库生成](#词库生成) 与 [`tools/dataset/README.md`](tools/dataset/README.md)。
 
 ## 功能
 
@@ -138,12 +163,16 @@ DevEco 路径取自 `$DEVECO_HOME`（默认 `/Applications/DevEco-Studio.app/Con
 > `status` 的 `details done` **只统计已写出 `.jsonl.done` 的书**，不含当前书进度，
 > 一本书跑完前它不会变化，不能用它估 ETA。
 
-只想补一部分词书时用 `--books`。剩余 30 本共 12.9 万词，其中
-GRE / GMAT / TOEFL / IELTS / SAT / Level8 / BEC 这 16 本占约 8.6 万词，
-跳过它们可把剩余量压到约 4.2 万词（按 4.3 词/秒约 3 小时）：
+只想补一部分词书时用 `--books`。当前进度：目录 80 本 / 152,542 词，已入库 **58 本 / 52,187 词**；
+剩余未抓 15 本 / 87,928 词，其中**真正的内容只有 11 本 / 64,299 词**，另外 4 本是乱序版
+（抓了也会被 `SKIP_PATTERNS` 丢）。剩余量最大的是 GRE / TOEFL / SAT / Level8 这几本，
+它们合计约占 5.7 万词，跳过可把剩余量压到 1 万词以内：
 
 ```sh
-node tools/dataset/dataset.mjs details --books GaoZhong_2,GaoZhongluan_2,ChuZhong_3,CET4luan_2,GaoZhong_3,KaoYan_3,CET4_3,CET6_2,Level4luan_2,CET6_3,Level4_2,CET4_2,KaoYan_2
+# 只补小而常用的
+node tools/dataset/dataset.mjs details --books CET4_2,KaoYan_2,Level4_2,TOEFL_3
+# 先看还剩哪些没抓
+node tools/dataset/dataset.mjs status
 ```
 
 ## 上线前必须完成的配置
@@ -199,3 +228,19 @@ node tools/dataset/dataset.mjs details --books GaoZhong_2,GaoZhongluan_2,ChuZhon
   UI 已优雅降级（toast 提示可开启在线发音），在线发音回落在真机实测可用
 - 法务页正文是通用模板，未经法务审阅；开发者联系方式仍是占位文本
 - 沉浸光感的一镜到底转场、折叠屏形态适配尚未覆盖；材质降级策略未客观验证
+
+## 🙏 鸣谢
+
+- 产品形态与词典数据来自 [`SteveSuv/remix-words-funny`](https://github.com/SteveSuv/remix-words-funny)，
+  其 `package.json` 声明 MIT（仓库内无 LICENSE 文件）
+- 词典数据可追溯到 [`RealKai42/qwerty-learner`](https://github.com/RealKai42/qwerty-learner)
+  （**代码 GPL-3.0**）与 [`kajweb/dict`](https://github.com/kajweb/dict)（**无许可**）；
+  本项目**未复制 qwerty-learner 的任何代码**
+- 许可证链路的完整说明见 [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md)
+
+## 📄 License
+
+本仓库的原创代码采用 [MIT](LICENSE)。
+
+**MIT 不覆盖词典数据与封面图**——它们的授权状况取决于上游，详见
+[THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md)。

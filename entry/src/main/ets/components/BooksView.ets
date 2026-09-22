@@ -165,6 +165,7 @@ export struct BooksView {
             }
           }, (item: BookItem) => item.slug)
         }
+        .cachedCount(4)
         .layoutWeight(1)
         .width('100%')
         .padding({ left: 16, right: 16 })

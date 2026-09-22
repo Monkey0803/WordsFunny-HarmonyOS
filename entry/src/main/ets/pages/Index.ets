@@ -2,7 +2,6 @@ import { common } from '@kit.AbilityKit';
 import { uiMaterial } from '@kit.ArkUI';
 import { Constants } from '../common/Constants';
 import { Logger } from '../common/Logger';
-import { ImportPanel } from '../components/ImportPanel';
 import { DatabaseManager, ImportStage } from '../db/DatabaseManager';
 import { PreferencesService } from '../service/PreferencesService';
 import { AudioService } from '../service/AudioService';
@@ -67,24 +66,67 @@ struct Index {
     });
   }
 
+  /** The import screen should read as a system surface, so it gets its own material. */
+  private panelMaterial(): uiMaterial.ImmersiveMaterial {
+    return new uiMaterial.ImmersiveMaterial({
+      style: uiMaterial.ImmersiveStyle.REGULAR,
+      interactive: true,
+      lightEffect: { color: Color.White },
+    });
+  }
+
+  /**
+   * First-launch corpus import screen. A @Builder rather than a component: it is a
+   * pure UI fragment driven by this page's state, with no state or lifecycle of its
+   * own, and ArkUI treats custom components as heavier.
+   */
+  @Builder
+  importPanel() {
+    Column({ space: 20 }) {
+      Text('WordsFunny')
+        .fontSize(30)
+        .fontWeight(FontWeight.Bold)
+        .fontColor($r('app.color.text_primary'))
+
+      Text('离线单词学习')
+        .fontSize(15)
+        .fontColor($r('app.color.text_secondary'))
+
+      if (this.phase === BootPhase.FAILED) {
+        Text(this.errorText)
+          .fontSize(14)
+          .fontColor($r('app.color.danger'))
+          .textAlign(TextAlign.Center)
+          .padding({ left: 24, right: 24 })
+        Button('重试')
+          .onClick(() => {
+            this.boot();
+          })
+      } else {
+        Progress({ value: this.percent, total: 100, type: ProgressType.Linear })
+          .width(240)
+        Text(this.stageText)
+          .fontSize(14)
+          .fontColor($r('app.color.text_secondary'))
+        Text(`${Math.round(this.percent)}%`)
+          .fontSize(13)
+          .fontColor($r('app.color.text_secondary'))
+      }
+    }
+    .width('100%')
+    .height('100%')
+    .justifyContent(FlexAlign.Center)
+    .alignItems(HorizontalAlign.Center)
+    .backgroundColor($r('app.color.page_background'))
+    .systemMaterial(this.panelMaterial())
+  }
+
   build() {
     Stack() {
       if (this.phase === BootPhase.READY) {
         MainShell()
       } else {
-        Column() {
-          ImportPanel({
-            message: this.stageText,
-            percent: this.percent,
-            failed: this.phase === BootPhase.FAILED,
-            errorText: this.errorText,
-            onRetry: () => {
-              this.boot();
-            },
-          })
-        }
-        .width('100%')
-        .height('100%')
+        this.importPanel()
       }
     }
     .width('100%')

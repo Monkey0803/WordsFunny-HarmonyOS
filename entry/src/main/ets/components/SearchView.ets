@@ -174,6 +174,7 @@ export struct SearchView {
             }
           }, (item: WordItem) => item.slug)
         }
+        .cachedCount(6)
         .layoutWeight(1)
         .width('100%')
         .padding({ left: 16, right: 16 })

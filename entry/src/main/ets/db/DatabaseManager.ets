@@ -246,6 +246,10 @@ export class DatabaseManager {
     const dbPath: string = DatabaseManager.databasePathOf(context);
     DatabaseManager.safeUnlink(`${dbPath}-wal`);
     DatabaseManager.safeUnlink(`${dbPath}-shm`);
+    // relationalStore also keeps double-write and comparison sidecars next to the
+    // store file; leaving them behind leaves stale pages for the next import.
+    DatabaseManager.safeUnlink(`${dbPath}-dwr`);
+    DatabaseManager.safeUnlink(`${dbPath}-compare`);
     DatabaseManager.safeUnlink(dbPath);
     PreferencesService.remove(Constants.KEY_DATA_VERSION);
     Logger.info(Constants.TAG, 'corpus import reset');

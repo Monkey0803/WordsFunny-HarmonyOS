@@ -348,7 +348,7 @@ if (DO_BUILD) {
   if (existsSync(HAP)) {
     const entries = zipEntries(HAP);
 
-    await check('HAP embeds app-schema.json (cloud sync schema)', () => {
+    await check('HAP embeds app-schema.json (kept for a later sync release)', () => {
       expect(entries.has('resources/rawfile/app-schema.json'), 'entry not found in the HAP');
       return 'resources/rawfile/app-schema.json';
     });

@@ -223,6 +223,7 @@ export struct WordsPage {
               }
             }
           }
+          .cachedCount(6)
           .layoutWeight(1)
           .width('100%')
           .padding({ left: 16, right: 16 })

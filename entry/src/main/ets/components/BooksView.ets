@@ -49,6 +49,13 @@ export struct BooksView {
       this.doneMap = doneMap;
       this.starred = starred;
       this.applyFilter();
+      let installedCount: number = 0;
+      for (const book of books) {
+        if (book.installed) {
+          installedCount += 1;
+        }
+      }
+      Logger.info(Constants.TAG, `books reloaded: ${books.length} listed, ${installedCount} installed`);
     } catch (err) {
       Logger.error(Constants.TAG, `load books failed: ${err}`);
     } finally {
@@ -69,6 +76,20 @@ export struct BooksView {
 
   private isStarred(slug: string): boolean {
     return this.starred.includes(slug);
+  }
+
+  /**
+   * LazyForEach reuses the view of an unchanged key, so the key has to carry the state
+   * the row renders: whether the book is installed, its download state, and progress in
+   * coarse steps. Without this a finished download keeps showing "点按下载" until the
+   * list is rebuilt from scratch, and the progress bar never moves.
+   */
+  private rowKey(item: BookItem): string {
+    const status: PackStatus = PackDownloadService.statusOf(item.slug);
+    const step: number = status.total > 0
+      ? Math.floor(((status.received * 100) / status.total) / 10)
+      : 0;
+    return `${item.slug}#${item.installed ? 1 : 0}#${status.state as string}#${step}`;
   }
 
   private async toggleStar(slug: string): Promise<void> {
@@ -268,7 +289,7 @@ export struct BooksView {
             ListItem() {
               this.bookRow(item)
             }
-          }, (item: BookItem) => item.slug)
+          }, (item: BookItem) => this.rowKey(item))
         }
         .cachedCount(4)
         .layoutWeight(1)

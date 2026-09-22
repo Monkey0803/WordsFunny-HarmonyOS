@@ -1,6 +1,6 @@
 {
  "manifestVersion": 1,
- "baseUrl": "http://10.155.130.111:8788",
+ "baseUrl": "https://REPLACE_WITH_YOUR_HOST/wordsfunny/packs",
  "coreDataVersion": "2026-09-22.1-b1316d16",
  "books": [
   {
@@ -13,7 +13,7 @@
    "available": true,
    "packFile": "BEC_2.zip",
    "packBytes": 1371591,
-   "packSha256": "4dcf53ea27d3ac5c3fa151312cf2b8c863cd1eceb6367019a94059926b2826c5"
+   "packSha256": "8309191128d720efd45fb6feae704da7275fccea261ffb1eed7e9f7378e7cb4a"
   },
   {
    "id": 70,
@@ -25,7 +25,7 @@
    "available": true,
    "packFile": "BEC_3.zip",
    "packBytes": 1376607,
-   "packSha256": "0f29c923ed3f1e9a0d297664d4e8cfdcbdada9192546e8c6d8745fc0a99f8d9b"
+   "packSha256": "766db60126aa0be8d06baa6bb88714f2d737cb3734bc1abd1109af104d4ade5d"
   },
   {
    "id": 71,
@@ -37,7 +37,7 @@
    "available": true,
    "packFile": "BeiShiGaoZhong_1.zip",
    "packBytes": 110029,
-   "packSha256": "44424c0a246091e24d596cd3ae21e687dac948898aa13012511e027a1141d9ec"
+   "packSha256": "27536051f18b0d0daa3b93210718607ff9d3a5b7ef2305f89bfd2c58d3014e96"
   },
   {
    "id": 80,
@@ -49,7 +49,7 @@
    "available": true,
    "packFile": "BeiShiGaoZhong_10.zip",
    "packBytes": 103556,
-   "packSha256": "df25b76afa872236e7cb8cd3f0d0d714e5bf415dba1aded4ac68031cda024fff"
+   "packSha256": "e357c58b879234594b012b415fa8db367750a4f98b40dadc10df7f22e131cd74"
   },
   {
    "id": 81,
@@ -61,7 +61,7 @@
    "available": true,
    "packFile": "BeiShiGaoZhong_11.zip",
    "packBytes": 131112,
-   "packSha256": "7585f052bfd0fd2b1716277b3f887253902c2a7fea76e63179ad73fcc5cb8ee4"
+   "packSha256": "81d025c4e76ecff08c5d3fe203a352d2955d8c1b071ec675c15aa54b780f8951"
   },
   {
    "id": 72,
@@ -73,7 +73,7 @@
    "available": true,
    "packFile": "BeiShiGaoZhong_2.zip",
    "packBytes": 126475,
-   "packSha256": "ecaabfef0b30f1f105fc2e0964766acc2c55a1ce9f952d89664ec1791aee4cca"
+   "packSha256": "298f94c2403ebf599c161fdf1cebf8bdbd5bfd0f9a6563dbf8afaea3d88fa8dd"
   },
   {
    "id": 73,
@@ -85,7 +85,7 @@
    "available": true,
    "packFile": "BeiShiGaoZhong_3.zip",
    "packBytes": 146314,
-   "packSha256": "0b67fa26f15a1e688fcbac5a2db5613d6f43fe3f78a2997713f272af0f1f0bc2"
+   "packSha256": "655be0342c35d967adb48f00a31dce43a2347f8c70d108d044807c3a59f83af5"
   },
   {
    "id": 74,
@@ -97,7 +97,7 @@
    "available": true,
    "packFile": "BeiShiGaoZhong_4.zip",
    "packBytes": 161986,
-   "packSha256": "e3dc5835b2fce2d0fb67543c3a8798f04f7627ad43c1bef4c3d41154514b2cb5"
+   "packSha256": "eb4759aa64d0132c6ed8490dbe2a62deac34f934fe6c18dac1c754d1e3b19d84"
   },
   {
    "id": 75,
@@ -109,7 +109,7 @@
    "available": true,
    "packFile": "BeiShiGaoZhong_5.zip",
    "packBytes": 165411,
-   "packSha256": "af02a101a76902f766fbe61b4bbf3835e785412df736fc69a7857fbf1af85da6"
+   "packSha256": "fa04378793aeb678ff259101039952462ca2558d7a46ae417628deb43fe9c3b7"
   },
   {
    "id": 76,
@@ -121,7 +121,7 @@
    "available": true,
    "packFile": "BeiShiGaoZhong_6.zip",
    "packBytes": 118448,
-   "packSha256": "f89af8d0024c55721a34a4c753029f6fe8608a9c6a5e08343e2d04b7ca57943f"
+   "packSha256": "a069385429b7534b4cf8a5d08202b893d36201cd7ef8f90509d128b710cc8648"
   },
   {
    "id": 77,
@@ -133,7 +133,7 @@
    "available": true,
    "packFile": "BeiShiGaoZhong_7.zip",
    "packBytes": 164192,
-   "packSha256": "dde10fc04441f21e3845bc5b65bb753b5284f121d88c1f9aac20cedff95e0aa5"
+   "packSha256": "59ff776c89961f5ed470e3808969d70bc9abe9b9c41750725f6873e294075b23"
   },
   {
    "id": 78,
@@ -145,7 +145,7 @@
    "available": true,
    "packFile": "BeiShiGaoZhong_8.zip",
    "packBytes": 164902,
-   "packSha256": "25db1174c71a20e8e0ebd24fe1cf73f61385a084082a10af7329b7793c102d83"
+   "packSha256": "1916e18a4724b9e970ccdcae7bbb60bafa735f7f58dcba62aef62a4fe3b49d47"
   },
   {
    "id": 79,
@@ -157,7 +157,7 @@
    "available": true,
    "packFile": "BeiShiGaoZhong_9.zip",
    "packBytes": 117421,
-   "packSha256": "2a2d7babcc9f5fa8079f94caea6c53d691c712113002f292ee82d5ce789c99af"
+   "packSha256": "8eddd64c746c69ba403937ce8fa1ef6829e5a45c7ab9de265f47a45c16d4755d"
   },
   {
    "id": 14,
@@ -205,7 +205,7 @@
    "available": true,
    "packFile": "CET4luan_1.zip",
    "packBytes": 571105,
-   "packSha256": "ab776304a3451edd27543deedd4e0822e98684314d3cb1051586251bee71a6e3"
+   "packSha256": "d625492d5f486c6fa43ff77b400acb5a64d2fabc4f0c584f8e59dfae0fd67cdb"
   },
   {
    "id": 6,
@@ -265,7 +265,7 @@
    "available": true,
    "packFile": "CET6luan_1.zip",
    "packBytes": 532704,
-   "packSha256": "c7ffd05759739d86b84e044d66c50c5712ef5438f9c26ec9d613976255fab1cc"
+   "packSha256": "c3c1bee6c3366b1d36411af594a446399df8360bb447c21f5b3b5a204e3640c3"
   },
   {
    "id": 67,
@@ -301,7 +301,7 @@
    "available": true,
    "packFile": "ChuZhongluan_2.zip",
    "packBytes": 896933,
-   "packSha256": "69d70d853100b3c6f9f78cb6dd30e0e51acb3e3595370d5f0f1e5d671d2b0629"
+   "packSha256": "13f680695aba02497865b1dec491129dde86a7e246323c3a023c2d91e2f6abc3"
   },
   {
    "id": 68,
@@ -349,7 +349,7 @@
    "available": true,
    "packFile": "GMAT_2.zip",
    "packBytes": 1345493,
-   "packSha256": "4448a8f6fdb6864ef0c26231d96a3bfb946edd594ed469a34880fa4282a77dc3"
+   "packSha256": "d96be2d6a2230957e5411100e3d64a31a101af6420f3d7d6885df0b0b99eb811"
   },
   {
    "id": 30,
@@ -361,7 +361,7 @@
    "available": true,
    "packFile": "GMAT_3.zip",
    "packBytes": 1214096,
-   "packSha256": "45d394d0106a5f8128ab3e3fbb7bab35bbdbb4fe15312ce1f6245b4df9ca3735"
+   "packSha256": "6d9d221ff8314c2c6f931b37650429ba1fc98d60f632e46a9fbfb0a2f10c772b"
   },
   {
    "id": 25,
@@ -373,7 +373,7 @@
    "available": true,
    "packFile": "GMATluan_2.zip",
    "packBytes": 1351108,
-   "packSha256": "72f7d8a6cefd4d00cd8c39a68455d2560ae9280537d49c6b14df8c9a6bd27864"
+   "packSha256": "4ff481156f31a3fc70010fa0107b908e39b31680bfacd96bab09acd813279cca"
   },
   {
    "id": 23,
@@ -409,7 +409,7 @@
    "available": true,
    "packFile": "IELTS_2.zip",
    "packBytes": 1443057,
-   "packSha256": "248233d1ad2927075c1f8ee31ed1b724b808f1fa5d75b6cf3fd74ef30ed8bd09"
+   "packSha256": "03a48283ef56d5edbe53a8ca870cbe35442a7b9d6104e2e359c31206b7acfeb5"
   },
   {
    "id": 26,
@@ -430,10 +430,10 @@
    "coverLocal": "IELTSluan_2.webp",
    "wordsCount": 3427,
    "bundled": false,
-   "available": false,
-   "packFile": "",
-   "packBytes": 0,
-   "packSha256": ""
+   "available": true,
+   "packFile": "IELTSluan_2.zip",
+   "packBytes": 1449689,
+   "packSha256": "c583e791799e1b880fb6486c49701fc9aa0d992185c70716776bb122c3fb39d0"
   },
   {
    "id": 16,
@@ -481,7 +481,7 @@
    "available": true,
    "packFile": "KaoYanluan_1.zip",
    "packBytes": 706038,
-   "packSha256": "9bf9ebac72ca03579d864f36f26afdc4d635abe5ac044af7bf96668a835206e3"
+   "packSha256": "243176a9241ceb6aae1ddeed23fb8b42c6160acaf050831db7eeb1c6f7866312"
   },
   {
    "id": 17,
@@ -493,7 +493,7 @@
    "available": true,
    "packFile": "Level4_1.zip",
    "packBytes": 248119,
-   "packSha256": "c56e0ffdd6db943dc60a69b44ebc92c6e545b45ef180339001632a213ef3e674"
+   "packSha256": "6c68b3fb005ad6876a154c15f84ef6c395c09b85a2372efdab556b9a2583b098"
   },
   {
    "id": 19,
@@ -517,7 +517,7 @@
    "available": true,
    "packFile": "Level4luan_1.zip",
    "packBytes": 249015,
-   "packSha256": "f10c9bba42ec79b24904d9fcffb3bd1b88b2d9d91e4a790c1e3bd26a47038c93"
+   "packSha256": "50a11b7a5452eecf346269b1410fc4d9ba64318a247c839176817771256f7340"
   },
   {
    "id": 9,
@@ -541,7 +541,7 @@
    "available": true,
    "packFile": "Level8_1.zip",
    "packBytes": 217251,
-   "packSha256": "0b81c64c5e39043716c45a61215b8a0c42bdaaf3b03c7c3da9b8a0f552588f4b"
+   "packSha256": "f457e60b5483f579d32ef1987db6f54766c6f4f1c1fc609c580c1c81e9003436"
   },
   {
    "id": 20,
@@ -901,7 +901,7 @@
    "available": true,
    "packFile": "WaiYanSheChuZhong_1.zip",
    "packBytes": 343241,
-   "packSha256": "3e07a475f4e47ead2cd4340c960361d953bd164857da4a6a506820c15c2ed087"
+   "packSha256": "c0341de5b4c5389fd16838f22dfd28ab6119c18c305a5de5f4d96a3e9bda4ecf"
   },
   {
    "id": 51,
@@ -913,7 +913,7 @@
    "available": true,
    "packFile": "WaiYanSheChuZhong_2.zip",
    "packBytes": 242877,
-   "packSha256": "3811530d287fc6084999da994e829ba282a9abf9a1823dadc6418b84f2310269"
+   "packSha256": "1dc3bb4b550a135b8592a27953ebfbeaa955a6496c54d5b017a74839e2344761"
   },
   {
    "id": 52,
@@ -925,7 +925,7 @@
    "available": true,
    "packFile": "WaiYanSheChuZhong_3.zip",
    "packBytes": 182105,
-   "packSha256": "061e6477ee9d9ed69e8e6b85befb0efbd262b8f8a8572cf713dcf4b34927c1ea"
+   "packSha256": "104ec0734830006dad99129e0cf4694870bb7db47a52a6e8ed2577165cbcb3c1"
   },
   {
    "id": 53,
@@ -937,7 +937,7 @@
    "available": true,
    "packFile": "WaiYanSheChuZhong_4.zip",
    "packBytes": 146200,
-   "packSha256": "dba70660aa053f3045b09d5ebe4d21c5d9c4ebacd2feb955f9fb7c2263b647f6"
+   "packSha256": "ce2237e7f77209f55b0e9c531b94744ee6ec6b9b32418590c94ba8ee374b3ab2"
   },
   {
    "id": 54,
@@ -949,7 +949,7 @@
    "available": true,
    "packFile": "WaiYanSheChuZhong_5.zip",
    "packBytes": 191220,
-   "packSha256": "a8238a002362bfb793f736410ff275623f5ca3bd0f8f91b4fb22b9c17001cc8d"
+   "packSha256": "83693605c30b1ce693282da681e8e3ec367e9f6512ce470fac7cb152f716636f"
   },
   {
    "id": 55,
@@ -961,7 +961,7 @@
    "available": true,
    "packFile": "WaiYanSheChuZhong_6.zip",
    "packBytes": 55909,
-   "packSha256": "1de4d1f15513ec3a36d2015e80e800c47b04031c7244691bde16d7a7fc6f09e5"
+   "packSha256": "7e81c3766a0c1791201421dcf510ce4653d41f0128b614ef8532b1619bb3c44b"
   }
  ]
 }

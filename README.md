@@ -9,6 +9,8 @@
 ## 功能
 
 - **词书**：80 本词书，收藏（★）与「只看收藏」筛选，展示每本书已掌握进度
+- **按需下载**：安装包只内置 32 本核心词书（中小学 / CET4 / CET6 / 考研），其余按本下载，
+  支持进度显示、暂停与断点续传；下载的单词与内置词书同库，搜索与进度跨全部词书生效
 - **词表**：全部 / 已掌握 / 未掌握 三种视图，20 条分页 + 触底加载
 - **单词详情**：音标（美/英）、发音、记忆提示、释义、短语、例句、同义词、同根词，可标记掌握
 - **搜索**：跨全部词书检索（与上游一致的包含匹配、300ms 防抖）
@@ -118,6 +120,40 @@ node tools/dataset/accept.mjs --keep-going    # 一步失败也跑完，最后�
 以及 HAP 里是否真的打进了新语料（`meta.json` 逐字节、DB zip 按 SHA-256、`app-schema.json` 存在）。
 DevEco 路径取自 `$DEVECO_HOME`（默认 `/Applications/DevEco-Studio.app/Contents`），
 无 DevEco 时用 `--no-build`。
+
+## 按需下载（core + packs）
+
+安装包只内置 **core 词书**，其余每本一个 pack 由应用按需下载。出包路径：
+
+```sh
+node tools/dataset/dataset.mjs sqlite --core    # 只含 core 的库 -> work/core/wordsfunny.db
+node tools/dataset/dataset.mjs pack   --core    # -> rawfile/wordsfunny/db/wordsfunny.db.zip + meta.json
+node tools/dataset/dataset.mjs packs            # 每本一个 pack -> work/packs/*.zip
+                                                # 全量书单 -> rawfile/wordsfunny/packs.json
+```
+
+- **core 集**由 `dataset.mjs` 里的 `CORE_PATTERNS` 决定（默认排除乱序版、专四专八、出国考试、BEC）。
+  改这一处即可调整内置范围与安装包体积：当前 core 32 本 → DB 45.6MB → zip 17.2MB → HAP 18.5MB
+- **pack 格式**是按表分文件的 JSONL + zip（`book/word/translation/phrase/sentence/synonym/cognate`）。
+  应用把行**流式插入同一个 store**，所以搜索、分页、进度 join 都跨内置与已下载词书工作，无需第二个库
+- **manifest**（`packs.json`）随包内置，列出全部 80 本及 `bundled/available/packFile/packBytes/packSha256`
+
+### 托管 packs（上线前必做）
+
+`packs.json` 里的 `baseUrl` 现在是占位值 `https://REPLACE_WITH_YOUR_HOST/wordsfunny/packs`，
+**上线前必须替换为真实托管地址**，并把 `work/packs/*.zip` 上传到该地址（服务端需支持 HTTP Range，
+否则续传会退化为整包重下）：
+
+```sh
+node tools/dataset/dataset.mjs packs --base-url https://your.host/wordsfunny/packs
+```
+
+本地验证用带 Range 与节流的测试服务端：
+
+```sh
+node tools/packs/serve.mjs --port 8788 --throttle-ms 800
+node tools/dataset/dataset.mjs packs --base-url http://<本机局域网IP>:8788
+```
 
 > **实测吞吐**：全量 152,542 词，每词 5 次 RPC。2026-09-22 这轮 12:15 起跑，速率在
 > **1.5–4.4 词/秒之间波动**，取决于服务端响应快慢（日志里几乎没有 429，不是客户端被限流）。

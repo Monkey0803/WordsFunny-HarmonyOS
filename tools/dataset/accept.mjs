@@ -186,8 +186,10 @@ if (REQUIRE_ALL) console.log('  require-all every catalog book must be fetched a
 // --------------------------------------------------------------- producers
 
 const STEPS = [
-  ['sqlite (build work/wordsfunny.db)', process.execPath, [path.join(HERE, 'dataset.mjs'), 'sqlite']],
-  ['pack (rawfile zip + meta.json)', process.execPath, [path.join(HERE, 'dataset.mjs'), 'pack']],
+  ['sqlite (master DB, used by schema-check/verify)', process.execPath, [path.join(HERE, 'dataset.mjs'), 'sqlite']],
+  ['sqlite --core (bundled core DB)', process.execPath, [path.join(HERE, 'dataset.mjs'), 'sqlite', '--core']],
+  ['pack --core (rawfile db zip + meta.json)', process.execPath, [path.join(HERE, 'dataset.mjs'), 'pack', '--core']],
+  ['packs (per-book packs + rawfile manifest)', process.execPath, [path.join(HERE, 'dataset.mjs'), 'packs']],
   ['schema-check (app SQL regression)', process.execPath, [path.join(HERE, 'schema-check.mjs')]],
 ];
 
@@ -214,17 +216,22 @@ if (DO_BUILD) {
 
 console.log('\n▸ checks');
 
-const reportPath = path.join(WORK, 'build-report.json');
+// The shipped database is the CORE one, so that is the report meta.json must match.
+const reportPath = path.join(WORK, 'core-report.json');
 const dbPath = path.join(WORK, 'wordsfunny.db');
+/** The database that actually ships in the HAP is the core one. */
+const coreDbPath = path.join(WORK, 'core', 'wordsfunny.db');
 const zipPath = path.join(OUT, 'db', 'wordsfunny.db.zip');
 const metaPath = path.join(OUT, 'meta.json');
 const catalogPath = path.join(WORK, 'catalog.json');
 
 const NEEDED = [
   [dbPath, 'work/wordsfunny.db'],
-  [reportPath, 'work/build-report.json'],
+  [coreDbPath, 'work/core/wordsfunny.db'],
+  [reportPath, 'work/core-report.json'],
   [zipPath, 'rawfile/wordsfunny/db/wordsfunny.db.zip'],
   [metaPath, 'rawfile/wordsfunny/meta.json'],
+  [path.join(OUT, 'packs.json'), 'rawfile/wordsfunny/packs.json'],
 ];
 const missing = NEEDED.filter(([p]) => !existsSync(p)).map(([, label]) => label);
 await check('artifacts exist', () => {
@@ -238,8 +245,8 @@ const report = JSON.parse(readFileSync(reportPath, 'utf8'));
 const meta = JSON.parse(readFileSync(metaPath, 'utf8'));
 
 await check('corpus is not empty', () => {
-  expect(report.builtBooks.length > 0, 'build-report.json has no built books');
-  expect(report.wordCount > 0, 'build-report.json has zero words');
+  expect(report.builtBooks.length > 0, 'core-report.json has no built books');
+  expect(report.wordCount > 0, 'core-report.json has zero words');
   return `${report.builtBooks.length} books, ${report.wordCount} words`;
 });
 
@@ -258,11 +265,32 @@ await check('meta.bookSlugs equals build-report.builtBooks', () => {
   return `${meta.bookSlugs.length} slugs, same order`;
 });
 
+await check('packs.json covers every bundled book and every downloadable one', () => {
+  const manifest = JSON.parse(readFileSync(path.join(OUT, 'packs.json'), 'utf8'));
+  const bundled = manifest.books
+    .filter((b) => b.bundled)
+    .map((b) => b.slug)
+    .sort();
+  const expected = [...report.builtBooks].sort();
+  expect(
+    JSON.stringify(bundled) === JSON.stringify(expected),
+    `manifest bundles ${bundled.length} books, the core DB holds ${expected.length}`,
+  );
+  const downloadable = manifest.books.filter((b) => !b.bundled && b.available);
+  for (const book of downloadable) {
+    expect(book.packFile.length > 0 && book.packBytes > 0, `${book.slug} has no pack on the server`);
+  }
+  expect(manifest.baseUrl.length > 0, 'manifest has no baseUrl');
+  return `${manifest.books.length} listed, ${bundled.length} bundled, ${downloadable.length} downloadable`;
+});
+
 if (existsSync(catalogPath)) {
   const catalog = JSON.parse(readFileSync(catalogPath, 'utf8'));
   const allBooks = Array.isArray(catalog) ? catalog : catalog.books;
   const built = new Set(report.builtBooks);
-  const unfetched = allBooks.filter((b) => !built.has(b.slug));
+  // Non-core books are not "missing": they ship as packs instead of in the core DB.
+  const excluded = new Set(report.excludedBooks ?? []);
+  const unfetched = allBooks.filter((b) => !built.has(b.slug) && !excluded.has(b.slug));
 
   await check('skipped books are exactly the unfetched catalog books', () => {
     const skipped = unfetched.map((b) => b.slug).sort();
@@ -284,14 +312,14 @@ if (existsSync(catalogPath)) {
   console.log('  skip catalog comparison — work/catalog.json not found (run: dataset.mjs catalog)');
 }
 
-await check('meta.dbBytes matches the database on disk', () => {
-  const actual = statSync(dbPath).size;
+await check('meta.dbBytes matches the bundled database on disk', () => {
+  const actual = statSync(coreDbPath).size;
   expect(meta.dbBytes === actual, `meta ${meta.dbBytes} vs disk ${actual}`);
   return mib(actual);
 });
 
-await check('meta.dbSha256 matches the database on disk', async () => {
-  const actual = await sha256OfFile(dbPath);
+await check('meta.dbSha256 matches the bundled database on disk', async () => {
+  const actual = await sha256OfFile(coreDbPath);
   expect(meta.dbSha256 === actual, `meta ${meta.dbSha256.slice(0, 16)}… vs disk ${actual.slice(0, 16)}…`);
   return `${actual.slice(0, 16)}…`;
 });

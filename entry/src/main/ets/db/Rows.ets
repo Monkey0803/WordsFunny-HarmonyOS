@@ -21,10 +21,6 @@ export class Rows {
       name: rs.getString(rs.getColumnIndex('name')),
       coverLocal: rs.getString(rs.getColumnIndex('coverLocal')),
       wordsCount: rs.getLong(rs.getColumnIndex('wordsCount')),
-      // A row in Book means the rows are in this store already.
-      installed: true,
-      available: true,
-      packBytes: 0,
     };
     return item;
   }

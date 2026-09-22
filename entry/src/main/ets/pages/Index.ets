@@ -5,8 +5,6 @@ import { Logger } from '../common/Logger';
 import { DatabaseManager, ImportStage } from '../db/DatabaseManager';
 import { PreferencesService } from '../service/PreferencesService';
 import { AudioService } from '../service/AudioService';
-import { PackDownloadService } from '../service/PackDownloadService';
-import { PackManifestService } from '../service/PackManifestService';
 import { MainShell } from './MainShell';
 
 enum BootPhase {
@@ -48,10 +46,6 @@ struct Index {
       });
       PreferencesService.init(context);
       AudioService.init(context);
-      // The manifest decides the book list; tasks interrupted last run become resumable.
-      PackManifestService.load(context);
-      PackDownloadService.init(context);
-      await PackDownloadService.restore();
       const storedOwner: string = PreferencesService.getString(Constants.KEY_OWNER, Constants.OWNER_LOCAL);
       const storedName: string = PreferencesService.getString(Constants.KEY_OWNER_NAME, '');
       AppStorage.setOrCreate<string>('ownerKey', storedOwner);

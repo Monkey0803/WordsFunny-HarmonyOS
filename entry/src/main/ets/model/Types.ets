@@ -8,49 +8,6 @@ export interface BookItem {
   name: string;
   coverLocal: string;
   wordsCount: number;
-  /** Rows are present in the store: bundled in the HAP or downloaded already. */
-  installed: boolean;
-  /** A pack for this book exists on the server. */
-  available: boolean;
-  /** Pack size in bytes, 0 when bundled or unavailable. */
-  packBytes: number;
-}
-
-/** One entry of rawfile/wordsfunny/packs.json — the full book list the app ships. */
-export interface PackEntry {
-  id: number;
-  slug: string;
-  name: string;
-  coverLocal: string;
-  wordsCount: number;
-  bundled: boolean;
-  available: boolean;
-  packFile: string;
-  packBytes: number;
-  packSha256: string;
-}
-
-export interface PackManifest {
-  manifestVersion: number;
-  baseUrl: string;
-  coreDataVersion: string;
-  books: PackEntry[];
-}
-
-export enum PackState {
-  IDLE = 'idle',
-  DOWNLOADING = 'downloading',
-  PAUSED = 'paused',
-  INSTALLING = 'installing',
-  INSTALLED = 'installed',
-  FAILED = 'failed',
-}
-
-export interface PackStatus {
-  state: PackState;
-  received: number;
-  total: number;
-  message: string;
 }
 
 export interface WordItem {

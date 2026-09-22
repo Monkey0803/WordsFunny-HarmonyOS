@@ -69,7 +69,10 @@ Every stage is resumable and idempotent:
   present. A word that failed is simply left out, so the next run retries exactly
   the failures and the `.done` marker is withheld until the book is clean.
 - `sqlite` only includes books whose details are complete, and reports which were
-  skipped.
+  skipped. It also leaves out 乱序版 books up front (`SKIP_PATTERNS = [/luan/]`): they
+  carry the same words and cover as their ordered counterpart, so shipping both would
+  roughly double the install size for no extra vocabulary. Those are reported separately
+  as `duplicateBooks`, not as "not fetched".
 
 To continue an interrupted crawl:
 

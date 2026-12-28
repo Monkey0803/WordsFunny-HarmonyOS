@@ -264,19 +264,23 @@ export class DatabaseManager {
     let destFd: number = -1;
     let position: number = 0;
     try {
-      destFd = fileIo.openSync(
+      const destFile: fileIo.File = await fileIo.open(
         destPath,
         fileIo.OpenMode.READ_WRITE | fileIo.OpenMode.CREATE | fileIo.OpenMode.TRUNC,
-      ).fd;
+      );
+      destFd = destFile.fd;
       while (position < rawLength) {
         const want: number = Math.min(chunkSize, rawLength - position);
         const readOptions: ReadOptions = { offset: rawOffset + position, length: want };
-        const readLength: number = fileIo.readSync(rawFd, buffer, readOptions);
+        const readLength: number = await fileIo.read(rawFd, buffer, readOptions);
         if (readLength <= 0) {
           break;
         }
         const writeOptions: WriteOptions = { length: readLength };
-        fileIo.writeSync(destFd, buffer, writeOptions);
+        const written: number = await fileIo.write(destFd, buffer, writeOptions);
+        if (written !== readLength) {
+          throw new Error(`写入不完整：${written} / ${readLength}`);
+        }
         position += readLength;
         if (onRatio !== undefined) {
           onRatio(position / rawLength);
@@ -287,7 +291,7 @@ export class DatabaseManager {
     } finally {
       if (destFd >= 0) {
         try {
-          fileIo.closeSync(destFd);
+          await fileIo.close(destFd);
         } catch (err) {
           Logger.warn(Constants.TAG, `close cache file failed: ${DatabaseManager.describe(err as BusinessError)}`);
         }
